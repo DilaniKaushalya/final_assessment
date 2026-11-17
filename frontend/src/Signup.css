@@ -1,0 +1,248 @@
+
+.signup-page {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  min-height: 600px;
+  overflow: hidden;
+  background: #f5f8ff;
+  color: #10264a;
+  font-family: Arial, sans-serif;
+}
+
+/* Left section */
+
+.signup-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 40%;
+  padding: 30px 45px;
+  background: #0d2042;
+  color: #ffffff;
+}
+
+.signup-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+
+.signup-logo-icon {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.signup-logo-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+
+.signup-brand-content {
+  max-width: 390px;
+  margin: auto 0;
+}
+
+.signup-brand-content h1 {
+  color: #ffffff;
+  font-size: clamp(28px, 2.8vw, 38px);
+  line-height: 1.3;
+}
+
+.signup-brand-content h1 span {
+  display: block;
+  color: #60a5fa;
+}
+
+.signup-brand-content p {
+  margin-top: 18px;
+  color: #d0d9e9;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* Right section */
+
+.signup-form-section {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 60%;
+  min-width: 0;
+  padding: 20px 30px;
+  overflow-y: auto;
+  background-color: #f5f8ff;
+  background-image: radial-gradient(
+    #dce3ef 0.8px,
+    transparent 0.8px
+  );
+  background-size: 15px 15px;
+}
+
+.signup-form-card {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  padding: 28px 32px;
+  border: 1px solid #e2e9f5;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 30px rgba(20, 50, 100, 0.06);
+}
+
+.signup-heading {
+  margin-bottom: 22px;
+  text-align: left;
+}
+
+.signup-heading h2 {
+  margin-bottom: 9px;
+  color: #10264a;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.signup-heading p {
+  color: #71819b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.signup-field {
+  margin-bottom: 15px;
+}
+
+.signup-field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #253b5d;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.signup-field input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #dce5f3;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff;
+  color: #10264a;
+  font-size: 13px;
+  text-align: left;
+}
+
+.signup-field input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.signup-field input::placeholder {
+  color: #9aa9bf;
+}
+
+.signup-terms {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 20px;
+  color: #71819b;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.signup-terms input {
+  flex-shrink: 0;
+  accent-color: #2563eb;
+}
+
+.signup-submit {
+  width: 100%;
+  height: 45px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signup-submit:hover {
+  background: #1d4ed8;
+}
+
+.signup-message {
+  margin-top: 12px;
+  color: #dc2626;
+  font-size: 12px;
+}
+
+.signup-login-link {
+  margin-top: 20px;
+  color: #71819b;
+  font-size: 12px;
+  text-align: left;
+}
+
+.signup-login-link button {
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Mobile */
+
+@media (min-width: 651px) {
+  .signup-form-section {
+    overflow: hidden;
+  }
+
+  .signup-form-card {
+    max-width: 540px;
+    padding: 24px 30px;
+  }
+
+  .signup-form-card form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    align-items: start;
+  }
+
+  .signup-field {
+    margin-bottom: 13px;
+    min-width: 0;
+  }
+
+  .signup-terms,
+  .signup-submit,
+  .signup-message {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 650px) {
+  .signup-form-card form {
+    display: block;
+  }
+}
