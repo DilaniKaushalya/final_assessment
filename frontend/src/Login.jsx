@@ -2,21 +2,74 @@
 import { useState } from 'react';
 import './App.css';
 
-function Login({ onSignup }) {
+function Login({ onSignup, onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
   const [message, setMessage] = useState('');
+  const [messageType, setMessageType] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  function handleLogin(event) {
+  function showMessage(text, type = 'error') {
+    setMessage(text);
+    setMessageType(type);
+  }
+
+  async function handleLogin(event) {
     event.preventDefault();
 
-    if (!email || !password) {
-      setMessage('Please enter your email and password.');
+    setMessage('');
+    setMessageType('');
+
+    if (!email.trim() || !password) {
+      showMessage('Please enter your email and password.');
       return;
     }
 
-    setMessage('Login authentication is not connected yet.');
+    try {
+      setLoading(true);
+
+      const response = await fetch(
+        'http://localhost:5000/api/auth/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        showMessage(
+          data.message || 'Login failed. Please try again.'
+        );
+        return;
+      }
+
+      if (data.success && data.user) {
+        showMessage(
+          `Welcome back, ${data.user.fullName}!`,
+          'success'
+        );
+
+        onLogin(data.user);
+      } else {
+        showMessage('Unable to sign in. Please try again.');
+      }
+    } catch {
+      showMessage(
+        'Unable to connect to the server. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -46,6 +99,7 @@ function Login({ onSignup }) {
               />
             </svg>
           </span>
+
           <span>AccessPilot</span>
         </div>
 
@@ -70,6 +124,7 @@ function Login({ onSignup }) {
 
               <div className="screen-content">
                 <div className="screen-sidebar"></div>
+
                 <div className="screen-main">
                   <div className="screen-line"></div>
                   <div className="screen-line short"></div>
@@ -99,24 +154,28 @@ function Login({ onSignup }) {
           <form onSubmit={handleLogin}>
             <div className="form-group">
               <label htmlFor="email">Email Address</label>
+
               <input
                 id="email"
                 type="email"
                 placeholder="Enter your email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
                 required
               />
             </div>
 
             <div className="form-group">
               <label htmlFor="password">Password</label>
+
               <input
                 id="password"
                 type="password"
                 placeholder="Enter your password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
                 required
               />
             </div>
@@ -126,7 +185,9 @@ function Login({ onSignup }) {
                 <input
                   type="checkbox"
                   checked={rememberMe}
-                  onChange={(event) => setRememberMe(event.target.checked)}
+                  onChange={(event) =>
+                    setRememberMe(event.target.checked)
+                  }
                 />
                 Remember me
               </label>
@@ -135,19 +196,29 @@ function Login({ onSignup }) {
                 type="button"
                 className="text-button"
                 onClick={() =>
-                  setMessage('Password recovery is not available yet.')
+                  showMessage(
+                    'Password recovery is not available yet.'
+                  )
                 }
               >
                 Forgot password?
               </button>
             </div>
 
-            <button type="submit" className="sign-in-button">
-              Sign In
+            <button
+              type="submit"
+              className="sign-in-button"
+              disabled={loading}
+            >
+              {loading ? 'Signing In...' : 'Sign In'}
             </button>
 
             {message && (
-              <p className="login-message" role="status">
+              <p
+                className={`login-message ${messageType}`}
+                role={messageType === 'error' ? 'alert' : 'status'}
+                aria-live="polite"
+              >
                 {message}
               </p>
             )}
@@ -160,7 +231,11 @@ function Login({ onSignup }) {
           <div className="social-buttons">
             <button
               type="button"
-              onClick={() => setMessage('Google sign-in is not connected yet.')}
+              onClick={() =>
+                showMessage(
+                  'Google sign-in is not connected yet.'
+                )
+              }
             >
               <span className="google-icon">G</span>
               Google
@@ -168,7 +243,11 @@ function Login({ onSignup }) {
 
             <button
               type="button"
-              onClick={() => setMessage('GitHub sign-in is not connected yet.')}
+              onClick={() =>
+                showMessage(
+                  'GitHub sign-in is not connected yet.'
+                )
+              }
             >
               <span>GitHub</span>
             </button>

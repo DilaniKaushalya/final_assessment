@@ -2,6 +2,8 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const db = require("../database/database");
+const jwt = require("jsonwebtoken");
+const { verifyToken } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -97,16 +99,30 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      message: "Login successful.",
-      user: {
-        id: user.id,
-        fullName: user.full_name,
-        email: user.email,
-      },
-    });
-  } catch (error) {
+   const token = jwt.sign(
+  { userId: user.id },
+  process.env.JWT_SECRET,
+  { expiresIn: "1d" }
+);
+
+res.cookie("accessToken", token, {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  maxAge: 24 * 60 * 60 * 1000,
+});
+
+return res.status(200).json({
+  success: true,
+  message: "Login successful.",
+  user: {
+    id: user.id,
+    fullName: user.full_name,
+    email: user.email,
+  },
+});
+  }
+catch (error) {
     console.error("Login error:", error.message);
 
     return res.status(500).json({
@@ -115,5 +131,58 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+
+router.get("/me", verifyToken, (req, res) => {
+  try {
+    const user = db
+      .prepare(`
+        SELECT id, full_name, email, created_at
+        FROM users
+        WHERE id = ?
+      `)
+      .get(req.user.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User account not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      user: {
+        id: user.id,
+        fullName: user.full_name,
+        email: user.email,
+        createdAt: user.created_at,
+      },
+    });
+  } catch (error) {
+    console.error("Profile error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve user details.",
+    });
+  }
+});
+
+/*logout api*/
+
+router.post("/logout", (req, res) => {
+  res.clearCookie("accessToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Logged out successfully.",
+  });
+});
+
 
 module.exports = router;

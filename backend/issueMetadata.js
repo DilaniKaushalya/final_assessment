@@ -7,11 +7,11 @@ const ISSUE_METADATA = {
     explanation: "Missing alternative text can prevent users from understanding important images."
   },
 
-  "color-contrast": {
+  "aria-required-attr": {
     priority: "High",
-    userGroups: ["LV", "C"],
-    wcag: ["1.4.3"],
-    explanation: "Insufficient colour contrast can make text difficult to read."
+    userGroups: ["B"],
+    wcag: ["4.1.2"],
+    explanation: "Some ARIA roles require specific attributes to communicate their state or properties. Missing these attributes can prevent screen reader users from understanding interactive elements."
   },
 
   "label": {

@@ -6,10 +6,10 @@ const IMPACT_SCORES = {
   minor: 0.25,
 };
 
-// WCAG levels and barrier scores based on the research proposal
+// Project-defined rule settings used for priority calculation
 const RULE_SETTINGS = {
   "image-alt": { level: 1, barrier: 0.7 },
-  "color-contrast": { level: 0.7, barrier: 0.7 },
+  "aria-required-attr": { level: 1, barrier: 1 },
   label: { level: 1, barrier: 1 },
   "link-name": { level: 1, barrier: 1 },
   "button-name": { level: 1, barrier: 1 },
@@ -31,16 +31,16 @@ function calculatePriority(violation) {
     );
   }
 
-  // Number of affected elements
+  // Count the number of affected elements
   const affectedElements = violation.nodes.length;
 
-  // Calculate spread score
+  // Calculate how widely the issue appears
   const spread = Math.min(
     1,
     Math.log(1 + affectedElements) / Math.log(21)
   );
 
-  // Apply the research proposal formula
+  // Calculate the overall priority score
   const score =
     100 *
     (
@@ -50,7 +50,7 @@ function calculatePriority(violation) {
       0.2 * spread
     );
 
-  // Determine priority level
+  // Assign priority based on the calculated score
   let priority;
 
   if (score >= 70) {

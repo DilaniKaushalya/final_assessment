@@ -6,7 +6,6 @@ const databasePath = path.join(__dirname, 'accesspilot.db');
 
 const db = new Database(databasePath);
 
-
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -19,6 +18,35 @@ db.exec(`
     password TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )
+`);
+
+// Create scans table to store accessibility scan results
+db.exec(`
+  CREATE TABLE IF NOT EXISTS scans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    page_title TEXT,
+    total_violations INTEGER NOT NULL DEFAULT 0,
+    high_priority INTEGER NOT NULL DEFAULT 0,
+    medium_priority INTEGER NOT NULL DEFAULT 0,
+    low_priority INTEGER NOT NULL DEFAULT 0,
+    scan_results TEXT NOT NULL,
+    previous_scan_id INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id)
+      REFERENCES users(id) ON DELETE CASCADE,
+
+    FOREIGN KEY (previous_scan_id)
+      REFERENCES scans(id) ON DELETE SET NULL
+  )
+`);
+
+// Make scan history retrieval faster
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_scans_user_id
+  ON scans(user_id)
 `);
 
 console.log('AccessPilot database connected successfully.');

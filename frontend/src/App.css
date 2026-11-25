@@ -378,6 +378,38 @@ input {
   font-weight: 600;
 }
 
+
+.login-message,
+.signup-message {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.login-message.success,
+.signup-message.success {
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+.login-message.error,
+.signup-message.error {
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.sign-in-button:disabled,
+.signup-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+
 /* Tablet and mobile */
 
 @media (max-width: 900px) {
