@@ -8,6 +8,7 @@ const { ISSUE_METADATA } = require("./issueMetadata");
 const ACCESSIBILITY_RULES = [
   "image-alt",
   "aria-required-attr",
+  "color-contrast",
   "label",
   "link-name",
   "button-name",
@@ -20,6 +21,7 @@ const ACCESSIBILITY_RULES = [
 
 // Get the complete HTML of a detected element.
 // For image links, this includes the image and its alt attribute.
+// Get the relevant HTML of a detected element.
 async function getCompleteElementHtml(page, target) {
   try {
     const selector = Array.isArray(target) ? target[0] : target;
@@ -34,10 +36,21 @@ async function getCompleteElementHtml(page, target) {
       return null;
     }
 
-    return await element.evaluate((node) => node.outerHTML);
+    return await element.evaluate((node) => {
+      const tagName = node.tagName.toLowerCase();
+
+      // Avoid capturing the entire website for page-level issues.
+      if (["html", "head", "body"].includes(tagName)) {
+        return node.cloneNode(false).outerHTML
+          .replace(new RegExp(`</${tagName}>$`, "i"), "");
+      }
+
+      // Preserve the complete HTML for other affected elements.
+      return node.outerHTML;
+    });
+
   } catch (error) {
-    // Some axe-core selectors may not work directly with
-    // Playwright, especially inside frames or shadow DOM.
+    // Fall back to axe-core HTML if extraction fails.
     return null;
   }
 }

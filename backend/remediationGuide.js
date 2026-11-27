@@ -220,74 +220,123 @@ case "aria-required-attr": {
     }
 
     case "link-name": {
-      // Check whether the link contains an image.
-      const imageMatch = html.match(/<img\b[^>]*>/i);
+  const linkMatch = html.match(/<a\b[^>]*>/i);
 
-      if (imageMatch) {
-        const imageHtml = imageMatch[0];
+  if (!linkMatch) {
+    return {
+      recommendation:
+        "Add a meaningful accessible name that describes the link destination.",
+      codeExample:
+        '<a href="destination">Describe the destination</a>',
+    };
+  }
 
-        // Check whether the image has an empty alt attribute.
-        const emptyAlt =
-          /\s+alt\s*=\s*(["'])\s*\1/i.test(imageHtml);
+  const linkHtml = linkMatch[0];
+  const imageMatch = html.match(/<img\b[^>]*>/i);
 
-        if (emptyAlt) {
-          // Find the website name from the link destination.
-          const hrefMatch = html.match(
-            /<a\b[^>]*\s+href\s*=\s*(["'])(.*?)\1/i
-          );
+  let suggestedLabel = "Describe the link destination";
 
-          let suggestedAlt = "Describe the link destination";
+  // Read the original link destination.
+  const hrefMatch = linkHtml.match(
+    /\s+href\s*=\s*(["'])(.*?)\1/i
+  );
 
-          if (hrefMatch) {
-            try {
-              const websiteUrl = new URL(hrefMatch[2]);
+  const href = hrefMatch?.[2] || "";
 
-              const hostname = websiteUrl.hostname
-                .replace(/^www\./i, "");
+  // Suggest labels for recognisable page destinations.
+  if (/(^|[/='"])home(?:\.html)?(?:[/#?'";]|$)/i.test(href)) {
+    suggestedLabel = "Home";
+  } else if (/(^|[/='"])contact(?:\.html)?(?:[/#?'";]|$)/i.test(href)) {
+    suggestedLabel = "Contact";
+  } else if (/(^|[/='"])about(?:\.html)?(?:[/#?'";]|$)/i.test(href)) {
+    suggestedLabel = "About";
+  }
 
-              const websiteName = hostname.split(".")[0];
+  // Identify links pointing to a website home page.
+  try {
+    const destination = new URL(href);
 
-              // Suggest a home-page label only for root URLs.
-              if (
-                websiteUrl.pathname === "/" &&
-                !websiteUrl.search &&
-                !websiteUrl.hash &&
-                /^[a-z0-9-]+$/i.test(websiteName)
-              ) {
-                suggestedAlt = `${websiteName} home`;
-              }
-            } catch (error) {
-              // Keep the generic suggestion if URL parsing fails.
-            }
-          }
+    if (
+      ["http:", "https:"].includes(destination.protocol) &&
+      destination.pathname === "/" &&
+      !destination.search &&
+      !destination.hash
+    ) {
+      const websiteName = destination.hostname
+        .replace(/^www\./i, "")
+        .split(".")[0];
 
-          // Replace only the empty alt attribute.
-          const fixedImageHtml = imageHtml.replace(
-            /(\s+alt\s*=\s*)(["'])\s*\2/i,
-            (_, attribute, quote) =>
-              `${attribute}${quote}${suggestedAlt}${quote}`
-          );
-
-          const fixedHtml = html.replace(
-            imageHtml,
-            () => fixedImageHtml
-          );
-
-          return {
-            recommendation:
-              `This image link has an empty alt attribute. Add meaningful alternative text that describes the link's destination. Suggested text: "${suggestedAlt}". Review the wording before applying the fix.`,
-            codeExample: fixedHtml,
-          };
-        }
+      if (/^[a-z0-9-]+$/i.test(websiteName)) {
+        suggestedLabel = `${websiteName} home`;
       }
+    }
+  } catch {
+    // Relative URLs can use the existing suggestion.
+  }
 
+  // Handle image links with missing or empty alt text.
+  if (imageMatch) {
+    const imageHtml = imageMatch[0];
+
+    const hasAlt = /\s+alt\s*=/i.test(imageHtml);
+
+    const emptyAlt =
+      /\s+alt\s*=\s*(["'])\s*\1/i.test(imageHtml);
+
+    let fixedImageHtml = imageHtml;
+
+    if (!hasAlt) {
+      fixedImageHtml = imageHtml.replace(
+        /<img\b/i,
+        `<img alt="${suggestedLabel}"`
+      );
+    } else if (emptyAlt) {
+      fixedImageHtml = imageHtml.replace(
+        /(\s+alt\s*=\s*)(["'])\s*\2/i,
+        (_, attribute, quote) =>
+          `${attribute}${quote}${suggestedLabel}${quote}`
+      );
+    }
+
+    if (!hasAlt || emptyAlt) {
       return {
         recommendation:
-          "This link does not have an accessible name. Add descriptive link text or an appropriate accessible label while preserving its existing destination.",
-        codeExample:
-          '<a href="/about">Learn more about our services</a>',
+          "This image link has missing or empty alternative text. Add meaningful alternative text that describes the link destination. The original link destination and image attributes are preserved. Review the suggested wording before applying the fix.",
+        codeExample: html.replace(
+          imageHtml,
+          () => fixedImageHtml
+        ),
       };
     }
+  }
+
+  // Handle other links without accessible names.
+  const hasAriaLabel = /\s+aria-label\s*=/i.test(linkHtml);
+
+  let fixedLinkHtml;
+
+  if (hasAriaLabel) {
+    fixedLinkHtml = linkHtml.replace(
+      /(\s+aria-label\s*=\s*)(["'])(.*?)\2/i,
+      (_, attribute, quote) =>
+        `${attribute}${quote}${suggestedLabel}${quote}`
+    );
+  } else {
+    fixedLinkHtml = linkHtml.replace(
+      /<a\b/i,
+      `<a aria-label="${suggestedLabel}"`
+    );
+  }
+
+  return {
+    recommendation:
+      "Add descriptive link text or an appropriate accessible label that explains the link destination. Preserve the original destination and review the suggested label before applying the fix.",
+    codeExample: html.replace(
+      linkHtml,
+      () => fixedLinkHtml
+    ),
+  };
+}
 
     case "button-name": {
       // Find the original button element.
@@ -413,13 +462,87 @@ case "document-title": {
 }
 
 
-    case "frame-title":
-      return {
-        recommendation:
-          "This iframe needs a descriptive title so users can understand its purpose.",
-        codeExample:
-          '<iframe src="https://example.com" title="Example website"></iframe>',
-      };
+  case "frame-title": {
+  const frameMatch = html.match(
+    /<(?:iframe|frame)\b[^>]*>/i
+  );
+
+  if (!frameMatch) {
+    return {
+      recommendation:
+        "Add a descriptive title that explains the purpose of the embedded content.",
+      codeExample:
+        '<iframe src="example.html" title="Describe embedded content"></iframe>',
+    };
+  }
+
+  const frameHtml = frameMatch[0];
+
+  // Read the embedded content URL.
+  const srcMatch = frameHtml.match(
+    /\s+src\s*=\s*(["'])(.*?)\1/i
+  );
+
+  const src = srcMatch?.[2] || "";
+
+  let suggestedTitle = "Describe embedded content";
+
+  // Suggest titles for common embedded content.
+  try {
+    const hostname = new URL(src).hostname.toLowerCase();
+
+    if (
+      hostname === "youtube.com" ||
+      hostname.endsWith(".youtube.com") ||
+      hostname === "youtube-nocookie.com" ||
+      hostname.endsWith(".youtube-nocookie.com")
+    ) {
+      suggestedTitle = "YouTube video";
+    } else if (
+      hostname === "vimeo.com" ||
+      hostname.endsWith(".vimeo.com")
+    ) {
+      suggestedTitle = "Vimeo video";
+    } else if (
+      hostname === "maps.google.com" ||
+      (
+        hostname === "www.google.com" &&
+        new URL(src).pathname.startsWith("/maps")
+      )
+    ) {
+      suggestedTitle = "Google Maps location";
+    }
+  } catch {
+    // Use the generic title for unrecognised URLs.
+  }
+
+  const hasTitle = /\s+title\s*=/i.test(frameHtml);
+
+  let fixedFrameHtml;
+
+  if (hasTitle) {
+    fixedFrameHtml = frameHtml.replace(
+      /(\s+title\s*=\s*)(["'])(.*?)\2/i,
+      (_, attribute, quote) =>
+        `${attribute}${quote}${suggestedTitle}${quote}`
+    );
+  } else {
+    fixedFrameHtml = frameHtml.replace(
+      /<(iframe|frame)\b/i,
+      (_, tagName) =>
+        `<${tagName} title="${suggestedTitle}"`
+    );
+  }
+
+  return {
+    recommendation:
+      "Add a descriptive title that explains the purpose of the embedded content. The original source and other attributes are preserved. Review the suggested title and make it specific to the actual content.",
+    codeExample: html.replace(
+      frameHtml,
+      () => fixedFrameHtml
+    ),
+  };
+}
 
     
 case "heading-order": {
@@ -463,7 +586,6 @@ case "heading-order": {
 
    
 case "empty-heading": {
-  // Find the original heading element.
   const headingMatch = html.match(
     /<h([1-6])\b[^>]*>/i
   );
@@ -471,26 +593,103 @@ case "empty-heading": {
   if (!headingMatch) {
     return {
       recommendation:
-        "Add meaningful heading text or remove the empty heading if it is unnecessary.",
+        "Add meaningful heading text or remove the heading if it is unnecessary.",
       codeExample:
         '<h2>Describe section content</h2>',
     };
   }
 
-  const openingTag = headingMatch[0];
   const headingLevel = headingMatch[1];
 
-  // Preserve the heading level and existing attributes.
-  const fixedHtml =
-    `${openingTag}Describe section content</h${headingLevel}>`;
+  const closingTagPattern = new RegExp(
+    `</h${headingLevel}\\s*>`,
+    "i"
+  );
+
+  // Add meaningful text without removing existing children.
+  const fixedHtml = closingTagPattern.test(html)
+    ? html.replace(
+        closingTagPattern,
+        `Describe section content</h${headingLevel}>`
+      )
+    : `${headingMatch[0]}Describe section content</h${headingLevel}>`;
 
   return {
     recommendation:
-      `This H${headingLevel} heading has no accessible text. Add meaningful text that describes the section content, or remove the heading if it is unnecessary. Review the suggested text before applying the fix.`,
+      `This H${headingLevel} heading has no accessible text. Add meaningful text that describes the section content, or remove the heading if it is unnecessary. Preserve useful existing child elements and check whether any attributes hide the heading from assistive technologies. Review the suggested text before applying the fix.`,
     codeExample: fixedHtml,
   };
 }
+case "color-contrast": {
+  const failureSummary = node?.failureSummary || "";
 
+  // Read the detected colours from axe-core feedback.
+  const foregroundMatch = failureSummary.match(
+    /foreground color:\s*(#[0-9a-f]{3,8})/i
+  );
+
+  const backgroundMatch = failureSummary.match(
+    /background color:\s*(#[0-9a-f]{3,8})/i
+  );
+
+  // Read the current and required contrast ratios.
+  const contrastMatch = failureSummary.match(
+    /contrast ratio of\s+([\d.]+)/i
+  );
+
+  const expectedMatch = failureSummary.match(
+    /expected contrast ratio of\s+([\d.]+):1/i
+  );
+
+  const foreground = foregroundMatch?.[1];
+  const background = backgroundMatch?.[1];
+  const contrastRatio = contrastMatch?.[1];
+  const expectedRatio = expectedMatch?.[1];
+
+  let recommendation =
+    "Increase the contrast between the text and its background to improve readability for users with low vision.";
+
+  if (foreground && background) {
+    recommendation +=
+      ` The detected text colour is ${foreground} and the background colour is ${background}.`;
+  }
+
+ if (contrastRatio) {
+  recommendation +=
+    ` The reported contrast ratio is approximately ${contrastRatio}:1.`;
+}
+
+if (
+  contrastRatio &&
+  expectedRatio &&
+  Number(contrastRatio) >= Number(expectedRatio)
+) {
+  recommendation +=
+    " Axe-core detected insufficient contrast even though the displayed ratio appears to meet the threshold. This may be due to rounding. Verify the exact contrast ratio before applying the fix.";
+}
+
+  if (expectedRatio) {
+    recommendation +=
+      ` The required contrast ratio is ${expectedRatio}:1.`;
+  } else {
+    recommendation +=
+      " WCAG requires at least 4.5:1 for normal text and 3:1 for large text.";
+  }
+
+  recommendation +=
+    " Review the suggested colours and verify the contrast against the actual rendered background before applying the fix.";
+
+  // Provide an illustrative high-contrast colour combination.
+  const codeExample =
+    "/* Example CSS for the affected element */\n" +
+    "color: #1f2937;\n" +
+    "background-color: #ffffff;";
+
+  return {
+    recommendation,
+    codeExample,
+  };
+}
 
     default:
       return {
