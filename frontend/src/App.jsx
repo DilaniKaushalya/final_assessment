@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import Login from './Login';
 import Signup from './Signup';
@@ -6,6 +5,8 @@ import Dashboard from './Dashboard';
 import NewScan from './NewScan';
 import ScanResults from './ScanResults';
 import IssueDetails from './IssueDetails';
+import ScanHistory from './ScanHistory';
+import ScanComparison from './ScanComparison';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('login');
@@ -13,6 +14,7 @@ function App() {
   const [scanResults, setScanResults] = useState(null);
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [resultsBackPage, setResultsBackPage] = useState('dashboard');
 
   // Check whether the user is already logged in.
   useEffect(() => {
@@ -32,7 +34,7 @@ function App() {
           setCurrentPage('dashboard');
         }
       } catch {
-        // The login page will remain available if the server is offline.
+        // Keep the login page available if the server is offline.
       } finally {
         setCheckingSession(false);
       }
@@ -47,11 +49,26 @@ function App() {
     setCurrentPage('dashboard');
   }
 
-  // Store the completed assessment and display its results.
+  // Display the results of a newly completed scan.
   function handleScanComplete(results) {
     setScanResults(results);
     setSelectedIssue(null);
+    setResultsBackPage('dashboard');
     setCurrentPage('results');
+  }
+
+  // Open the comparison page after a successful re-scan.
+  function handleRescanComplete(results) {
+    setScanResults(results);
+    setSelectedIssue(null);
+    setCurrentPage('comparison');
+  }
+
+  // Open an existing scan comparison.
+  function showScanComparison() {
+    if (scanResults?.comparison) {
+      setCurrentPage('comparison');
+    }
   }
 
   // Navigate to the dashboard.
@@ -64,13 +81,31 @@ function App() {
     setCurrentPage('newScan');
   }
 
-  // Open the details of the selected accessibility issue.
+  // Navigate to the scan history page.
+  function showScanHistory() {
+    setCurrentPage('scanHistory');
+  }
+
+  // Open a previously saved assessment.
+  function showSavedScanResults(results) {
+    setScanResults(results);
+    setSelectedIssue(null);
+    setResultsBackPage('scanHistory');
+    setCurrentPage('results');
+  }
+
+  // Return to the page where the results were opened.
+  function goBackFromResults() {
+    setCurrentPage(resultsBackPage);
+  }
+
+  // Open the selected accessibility issue.
   function showIssueDetails(issue) {
     setSelectedIssue(issue);
     setCurrentPage('issueDetails');
   }
 
-  // Return to the assessment results.
+  // Return to the current assessment results.
   function showAssessmentResults() {
     setCurrentPage('results');
   }
@@ -93,7 +128,9 @@ function App() {
       setUser(null);
       setScanResults(null);
       setSelectedIssue(null);
+      setResultsBackPage('dashboard');
       setCurrentPage('login');
+
     } catch {
       alert('Unable to log out. Please try again.');
     }
@@ -128,8 +165,22 @@ function App() {
       <NewScan
         user={user}
         onBack={showDashboard}
+        onScanHistory={showScanHistory}
         onLogout={handleLogout}
         onScanComplete={handleScanComplete}
+      />
+    );
+  }
+
+  // Scan history page.
+  if (currentPage === 'scanHistory') {
+    return (
+      <ScanHistory
+        user={user}
+        onBack={showDashboard}
+        onNewScan={showNewScan}
+        onViewResults={showSavedScanResults}
+        onLogout={handleLogout}
       />
     );
   }
@@ -142,9 +193,33 @@ function App() {
   ) {
     return (
       <IssueDetails
+        user={user}
         issue={selectedIssue}
         websiteUrl={scanResults.url}
+        backPage={resultsBackPage}
         onBack={showAssessmentResults}
+        onDashboard={showDashboard}
+        onNewScan={showNewScan}
+        onScanHistory={showScanHistory}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // Re-scan comparison page.
+  if (
+    currentPage === 'comparison' &&
+    scanResults?.comparison
+  ) {
+    return (
+      <ScanComparison
+        user={user}
+        results={scanResults}
+        backPage={resultsBackPage}
+        onBack={showAssessmentResults}
+        onDashboard={showDashboard}
+        onNewScan={showNewScan}
+        onScanHistory={showScanHistory}
         onLogout={handleLogout}
       />
     );
@@ -154,9 +229,17 @@ function App() {
   if (currentPage === 'results' && scanResults) {
     return (
       <ScanResults
+        user={user}
         results={scanResults}
-        onBack={showDashboard}
+        backPage={resultsBackPage}
+        onBack={goBackFromResults}
+        onDashboard={showDashboard}
+        onNewScan={showNewScan}
+        onScanHistory={showScanHistory}
         onViewIssue={showIssueDetails}
+        onRescanComplete={handleRescanComplete}
+        onViewComparison={showScanComparison}
+        onLogout={handleLogout}
       />
     );
   }
@@ -168,6 +251,7 @@ function App() {
       onLogout={handleLogout}
       onScanComplete={handleScanComplete}
       onNewScan={showNewScan}
+      onScanHistory={showScanHistory}
     />
   );
 }

@@ -1,5 +1,5 @@
-
 import { useState } from 'react';
+import Sidebar from './components/Sidebar';
 import './Dashboard.css';
 import './IssueDetails.css';
 
@@ -10,7 +10,17 @@ const userGroupNames = {
   C: 'Cognitive / Learning disability users',
 };
 
-function IssueDetails({ issue, websiteUrl, onBack, onLogout }) {
+function IssueDetails({
+  user,
+  issue,
+  websiteUrl,
+  backPage,
+  onBack,
+  onDashboard,
+  onNewScan,
+  onScanHistory,
+  onLogout,
+}) {
   const [copiedItem, setCopiedItem] = useState('');
 
   if (!issue) {
@@ -71,57 +81,35 @@ function IssueDetails({ issue, websiteUrl, onBack, onLogout }) {
 
   return (
     <div className="dashboard-layout">
-      {/* Sidebar */}
-      <aside className="dashboard-sidebar">
-        <div className="dashboard-logo">
-          <span className="dashboard-logo-icon">◉</span>
-          <span>AccessPilot</span>
-        </div>
-
-        <nav
-          className="dashboard-navigation"
-          aria-label="Main navigation"
-        >
-          <button
-            type="button"
-            className="dashboard-nav-item"
-            onClick={onBack}
-          >
-            <span aria-hidden="true">◫</span>
-            Assessment Results
-          </button>
-
-          <button
-            type="button"
-            className="dashboard-nav-item active"
-            aria-current="page"
-          >
-            <span aria-hidden="true">⌕</span>
-            Issue Details
-          </button>
-        </nav>
-
-        <button
-          type="button"
-          className="dashboard-logout"
-          onClick={onLogout}
-        >
-          <span aria-hidden="true">↪</span>
-          Log out
-        </button>
-      </aside>
+     {/* Shared sidebar */}
+<Sidebar
+  activePage={
+    backPage === 'scanHistory'
+      ? 'scanHistory'
+      : 'newScan'
+  }
+  onDashboard={onDashboard}
+  onNewScan={onNewScan}
+  onScanHistory={onScanHistory}
+  onLogout={onLogout}
+/>
 
       {/* Main content */}
       <div className="dashboard-main">
         <header className="dashboard-header">
-          <div>
-            <p className="dashboard-breadcrumb">
-              AccessPilot / Assessment / Issue details
-            </p>
+  <div>
+    <p className="dashboard-breadcrumb">
+      AccessPilot / Assessment / Issue details
+    </p>
 
-            <h1>Issue details & remediation</h1>
-          </div>
-        </header>
+    <h1>Issue details & remediation</h1>
+  </div>
+
+  <div className="dashboard-user">
+    <span>{user?.fullName || 'Developer'}</span>
+    <span aria-hidden="true">⌄</span>
+  </div>
+</header>
 
         <main className="dashboard-content issue-details-content">
           <p className="issue-details-subtitle">

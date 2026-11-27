@@ -1,17 +1,9 @@
-
+import { useState } from 'react';
+import Sidebar from './components/Sidebar';
 import './Dashboard.css';
 import './ScanResults.css';
 
-// Sidebar navigation items
-const navigationItems = [
-  { label: 'Overview', icon: '◫' },
-  { label: 'New Scan', icon: '⌕' },
-  { label: 'Scan History', icon: '◷' },
-  { label: 'Reports', icon: '▤' },
-  { label: 'Settings', icon: '⚙' },
-];
-
-// Names used for affected user groups
+// Readable names for affected user groups.
 const userGroupNames = {
   B: 'Blind / screen reader',
   LV: 'Low vision / colour vision',
@@ -19,17 +11,44 @@ const userGroupNames = {
   C: 'Cognitive / learning',
 };
 
-// Display high-priority issues first
+// Display high-priority issues first.
 const priorityOrder = {
   High: 1,
   Medium: 2,
   Low: 3,
 };
 
-function ScanResults({ results, onBack, onViewIssue }) {
+function ScanResults({
+  user,
+  results,
+  backPage,
+  onBack,
+  onDashboard,
+  onNewScan,
+  onScanHistory,
+  onViewIssue,
+  onRescanComplete,
+  onViewComparison,
+  onLogout,
+}) {
   const violations = results?.violations || [];
 
-  // Count detected issue types by priority
+  const [selectedPriority, setSelectedPriority] =
+    useState('All');
+
+  const [selectedUserGroup, setSelectedUserGroup] =
+    useState('All');
+
+  const [rescanning, setRescanning] = useState(false);
+  const [rescanError, setRescanError] = useState('');
+
+  // Highlight the relevant sidebar menu.
+  const activePage =
+    backPage === 'scanHistory'
+      ? 'scanHistory'
+      : 'newScan';
+
+  // Count all detected issue types by priority.
   const priorityCounts = {
     High: violations.filter(
       (issue) => issue.priority === 'High'
@@ -44,14 +63,78 @@ function ScanResults({ results, onBack, onViewIssue }) {
     ).length,
   };
 
-  // Sort issues by priority
+  // Sort detected issues by priority.
   const sortedViolations = [...violations].sort(
     (first, second) =>
       (priorityOrder[first.priority] || 4) -
       (priorityOrder[second.priority] || 4)
   );
 
-  // Convert user group codes into readable names
+  // Apply both filters to the detected issues.
+  const filteredViolations = sortedViolations.filter(
+    (issue) => {
+      const matchesPriority =
+        selectedPriority === 'All' ||
+        issue.priority === selectedPriority;
+
+      const matchesUserGroup =
+        selectedUserGroup === 'All' ||
+        (issue.affectedUserGroups || []).includes(
+          selectedUserGroup
+        );
+
+      return matchesPriority && matchesUserGroup;
+    }
+  );
+// Re-scan the current website and compare the results.
+async function handleRescan() {
+  if (rescanning) {
+    return;
+  }
+
+  if (!results?.scanId) {
+    setRescanError('Unable to find the original scan.');
+    return;
+  }
+
+  setRescanning(true);
+  setRescanError('');
+
+  try {
+    const response = await fetch(
+      `http://localhost:5000/api/scan/rescan/${results.scanId}`,
+      {
+        method: 'POST',
+        credentials: 'include',
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.message || 'Unable to re-scan the website.'
+      );
+    }
+
+    onRescanComplete(data.data);
+
+  } catch (error) {
+    setRescanError(
+      error.message || 'Something went wrong. Please try again.'
+    );
+  } finally {
+    setRescanning(false);
+  }
+}
+  // Restore the complete list of issues.
+  function resetFilters() {
+    setSelectedPriority('All');
+    setSelectedUserGroup('All');
+  }
+
+
+  // Convert user group codes into readable names.
   function getUserGroups(groups = []) {
     if (!groups.length) {
       return 'Not specified';
@@ -64,56 +147,19 @@ function ScanResults({ results, onBack, onViewIssue }) {
 
   return (
     <div className="dashboard-layout">
-      {/* Sidebar */}
-      <aside className="dashboard-sidebar">
-        <div className="dashboard-logo">
-          <span className="dashboard-logo-icon">◉</span>
-          <span>AccessPilot</span>
-        </div>
 
-        <nav
-          className="dashboard-navigation"
-          aria-label="Main navigation"
-        >
-          {navigationItems.map((item) => {
-            const canNavigate =
-              item.label === 'Overview' ||
-              item.label === 'New Scan';
+      {/* Shared sidebar */}
+      <Sidebar
+        activePage={activePage}
+        onDashboard={onDashboard}
+        onNewScan={onNewScan}
+        onScanHistory={onScanHistory}
+        onLogout={onLogout}
+      />
 
-            return (
-              <button
-                key={item.label}
-                type="button"
-                className={`dashboard-nav-item ${
-                  item.label === 'New Scan' ? 'active' : ''
-                }`}
-                onClick={canNavigate ? onBack : undefined}
-                disabled={!canNavigate}
-              >
-                <span aria-hidden="true">
-                  {item.icon}
-                </span>
-
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="results-sidebar-footer">
-          <button
-            type="button"
-            className="dashboard-logout"
-            onClick={onBack}
-          >
-            <span aria-hidden="true">←</span>
-            Back to Dashboard
-          </button>
-        </div>
-      </aside>
-
-      {/* Main content */}
       <div className="dashboard-main">
+
+        {/* Page header */}
         <header className="dashboard-header">
           <div>
             <p className="dashboard-breadcrumb">
@@ -124,18 +170,35 @@ function ScanResults({ results, onBack, onViewIssue }) {
           </div>
 
           <div className="dashboard-user">
-            <span>Developer</span>
+            <span>
+              {user?.fullName || 'Developer'}
+            </span>
+
             <span aria-hidden="true">⌄</span>
           </div>
         </header>
 
         <main className="dashboard-content results-dashboard-content">
+
+          {/* Return to the previous page */}
+          <button
+            type="button"
+            className="results-back-button"
+            onClick={onBack}
+          >
+            <span aria-hidden="true">← </span>
+
+            {backPage === 'scanHistory'
+              ? 'Back to Scan History'
+              : 'Back to Dashboard'}
+          </button>
+
           <p className="dashboard-welcome">
             Review findings, priorities and potentially
             affected user groups.
           </p>
 
-          {/* Website information */}
+          {/* Scanned website information */}
           <section className="results-website-bar">
             <div className="results-website-name">
               <strong>
@@ -145,22 +208,74 @@ function ScanResults({ results, onBack, onViewIssue }) {
               {results?.pageTitle && (
                 <span>{results.pageTitle}</span>
               )}
+
+              {results?.createdAt && (
+                <span>
+                  Scanned on{' '}
+                  {new Date(
+                    results.createdAt.replace(' ', 'T') + 'Z'
+                  ).toLocaleString()}
+                </span>
+              )}
             </div>
 
             <div className="results-website-actions">
               <span className="results-completed-badge">
                 Completed
               </span>
-
+{results?.comparison && (
+  <button
+    type="button"
+    className="results-comparison-button"
+    onClick={onViewComparison}
+    disabled={rescanning || !onViewComparison}
+  >
+    View Comparison
+  </button>
+)}
               <button
-                type="button"
-                className="results-rescan-button"
-                onClick={onBack}
-              >
-                New scan
-              </button>
+  type="button"
+  className="results-rescan-button"
+  onClick={handleRescan}
+  disabled={rescanning || !results?.scanId || !onRescanComplete}
+>
+  {rescanning ? 'Re-scanning...' : 'Re-scan Website'}
+</button>
             </div>
           </section>
+
+{/* Re-scan progress message */}
+{rescanning && (
+  <div
+    className="results-rescan-loading"
+    role="status"
+    aria-live="polite"
+  >
+    <span
+      className="results-rescan-spinner"
+      aria-hidden="true"
+    />
+
+    <div>
+      <strong>Re-scanning website...</strong>
+
+      <p>
+        Please wait while AccessPilot checks the website
+        and compares the accessibility results.
+      </p>
+    </div>
+  </div>
+)}
+
+{/* Re-scan error message */}
+{rescanError && (
+  <div
+    className="results-rescan-error"
+    role="alert"
+  >
+    {rescanError}
+  </div>
+)}
 
           {/* Priority summary */}
           <section
@@ -192,11 +307,87 @@ function ScanResults({ results, onBack, onViewIssue }) {
             </div>
           </section>
 
-          {/* Accessibility issues table */}
+          {/* Detected accessibility issues */}
           <section className="results-table-panel">
             <h2>Detected accessibility issues</h2>
 
-            {sortedViolations.length === 0 ? (
+            {/* Filter controls */}
+            <div className="results-filter-bar">
+
+              <div className="results-filter-field">
+                <label htmlFor="priority-filter">
+                  Priority
+                </label>
+
+                <select
+                  id="priority-filter"
+                  value={selectedPriority}
+                  onChange={(event) =>
+                    setSelectedPriority(event.target.value)
+                  }
+                >
+                  <option value="All">
+                    All priorities
+                  </option>
+
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </div>
+
+              <div className="results-filter-field">
+                <label htmlFor="user-group-filter">
+                  Affected user group
+                </label>
+
+                <select
+                  id="user-group-filter"
+                  value={selectedUserGroup}
+                  onChange={(event) =>
+                    setSelectedUserGroup(event.target.value)
+                  }
+                >
+                  <option value="All">
+                    All user groups
+                  </option>
+
+                  {Object.entries(userGroupNames).map(
+                    ([code, name]) => (
+                      <option key={code} value={code}>
+                        {name}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                className="results-reset-filters"
+                onClick={resetFilters}
+                disabled={
+                  selectedPriority === 'All' &&
+                  selectedUserGroup === 'All'
+                }
+              >
+                Reset filters
+              </button>
+
+            </div>
+
+            {/* Announce the filtered result count */}
+            <p
+              className="results-filter-count"
+              role="status"
+              aria-live="polite"
+            >
+              Showing {filteredViolations.length} of{' '}
+              {violations.length} detected issue types
+            </p>
+
+            {/* Handle empty scan results */}
+            {violations.length === 0 ? (
               <div className="results-empty-state">
                 <h3>
                   No selected accessibility violations detected
@@ -204,11 +395,34 @@ function ScanResults({ results, onBack, onViewIssue }) {
 
                 <p>
                   The automated scan did not detect violations
-                  among the ten selected rules. Manual accessibility
-                  testing is still recommended.
+                  among the ten selected rules. Manual
+                  accessibility testing is still recommended.
                 </p>
               </div>
+
+            ) : filteredViolations.length === 0 ? (
+
+              /* Handle empty filtered results */
+              <div className="results-empty-state">
+                <h3>No matching issues</h3>
+
+                <p>
+                  No detected issues match the selected
+                  priority and affected user group.
+                </p>
+
+                <button
+                  type="button"
+                  className="results-reset-filters"
+                  onClick={resetFilters}
+                >
+                  Clear filters
+                </button>
+              </div>
+
             ) : (
+
+              /* Display matching accessibility issues */
               <div className="results-table-wrapper">
                 <table className="results-data-table">
                   <thead>
@@ -227,9 +441,9 @@ function ScanResults({ results, onBack, onViewIssue }) {
                   </thead>
 
                   <tbody>
-                    {sortedViolations.map((issue) => (
+                    {filteredViolations.map((issue) => (
                       <tr key={issue.id}>
-                        {/* Issue information */}
+
                         <td>
                           <strong>
                             {issue.help || issue.id}
@@ -237,11 +451,13 @@ function ScanResults({ results, onBack, onViewIssue }) {
 
                           <small>
                             {issue.totalAffectedElements || 0}
-                            {' '}affected elements
+                            {' '}
+                            {issue.totalAffectedElements === 1
+                              ? 'affected element'
+                              : 'affected elements'}
                           </small>
                         </td>
 
-                        {/* Priority */}
                         <td>
                           <span
                             className={`results-table-badge ${
@@ -252,20 +468,17 @@ function ScanResults({ results, onBack, onViewIssue }) {
                           </span>
                         </td>
 
-                        {/* Affected users */}
                         <td className="results-users-cell">
                           {getUserGroups(
                             issue.affectedUserGroups
                           )}
                         </td>
 
-                        {/* WCAG criteria */}
                         <td className="results-wcag-cell">
                           {issue.wcagCriteria?.join(', ') ||
                             'Best practice'}
                         </td>
 
-                        {/* Open separate issue details page */}
                         <td>
                           <button
                             type="button"
@@ -278,6 +491,7 @@ function ScanResults({ results, onBack, onViewIssue }) {
                             View →
                           </button>
                         </td>
+
                       </tr>
                     ))}
                   </tbody>
@@ -285,6 +499,7 @@ function ScanResults({ results, onBack, onViewIssue }) {
               </div>
             )}
           </section>
+
         </main>
       </div>
     </div>

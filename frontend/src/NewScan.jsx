@@ -1,14 +1,21 @@
-
 import { useState } from 'react';
+import Sidebar from './components/Sidebar';
 import './Dashboard.css';
 import './NewScan.css';
 
-function NewScan({ user, onBack, onLogout, onScanComplete }) {
+function NewScan({
+  user,
+  onBack,
+  onScanHistory,
+  onLogout,
+  onScanComplete,
+}) {
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState('');
   const [messageType, setMessageType] = useState('');
 
+  // Start a new accessibility assessment.
   async function handleStartScan(event) {
     event.preventDefault();
 
@@ -45,13 +52,16 @@ function NewScan({ user, onBack, onLogout, onScanComplete }) {
         );
       }
 
-      setMessage('Accessibility assessment completed successfully.');
+      setMessage(
+        'Accessibility assessment completed successfully.'
+      );
       setMessageType('success');
 
       onScanComplete(data.data);
     } catch (error) {
       setMessage(
-        error.message || 'Unable to complete the assessment.'
+        error.message ||
+          'Unable to complete the assessment.'
       );
       setMessageType('error');
     } finally {
@@ -61,66 +71,25 @@ function NewScan({ user, onBack, onLogout, onScanComplete }) {
 
   return (
     <div className="dashboard-layout">
-      <aside className="dashboard-sidebar">
-        <div className="dashboard-logo">
-          <span className="dashboard-logo-icon">◉</span>
-          <span>AccessPilot</span>
-        </div>
 
-        <nav
-          className="dashboard-navigation"
-          aria-label="Main navigation"
-        >
-          <button
-            type="button"
-            className="dashboard-nav-item"
-            onClick={onBack}
-          >
-            <span aria-hidden="true">◫</span>
-            Overview
-          </button>
-
-          <button
-            type="button"
-            className="dashboard-nav-item active"
-            aria-current="page"
-          >
-            <span aria-hidden="true">⌕</span>
-            New Scan
-          </button>
-
-          <button type="button" className="dashboard-nav-item" disabled>
-            <span aria-hidden="true">◷</span>
-            Scan History
-          </button>
-
-          <button type="button" className="dashboard-nav-item" disabled>
-            <span aria-hidden="true">▤</span>
-            Reports
-          </button>
-
-          <button type="button" className="dashboard-nav-item" disabled>
-            <span aria-hidden="true">⚙</span>
-            Settings
-          </button>
-        </nav>
-
-        <button
-          className="dashboard-logout"
-          type="button"
-          onClick={onLogout}
-        >
-          <span aria-hidden="true">↪</span>
-          Log out
-        </button>
-      </aside>
+      {/* Shared sidebar */}
+      <Sidebar
+        activePage="newScan"
+        onDashboard={scanning ? undefined : onBack}
+        onNewScan={() => {}}
+        onScanHistory={scanning ? undefined : onScanHistory}
+        onLogout={onLogout}
+      />
 
       <div className="dashboard-main">
+
+        {/* Page header */}
         <header className="dashboard-header">
           <div>
             <p className="dashboard-breadcrumb">
               AccessPilot / Developer workspace
             </p>
+
             <h1>Start a new scan</h1>
           </div>
 
@@ -135,6 +104,7 @@ function NewScan({ user, onBack, onLogout, onScanComplete }) {
             Assess one publicly accessible webpage at a time.
           </p>
 
+          {/* Website assessment form */}
           <section className="new-scan-panel">
             <h2>Website URL</h2>
 
@@ -153,7 +123,9 @@ function NewScan({ user, onBack, onLogout, onScanComplete }) {
                   type="url"
                   placeholder="https://example.com"
                   value={websiteUrl}
-                  onChange={(event) => setWebsiteUrl(event.target.value)}
+                  onChange={(event) =>
+                    setWebsiteUrl(event.target.value)
+                  }
                   autoComplete="url"
                   disabled={scanning}
                   required
@@ -166,11 +138,25 @@ function NewScan({ user, onBack, onLogout, onScanComplete }) {
 
               <div className="new-scan-notes">
                 <h3>Please note</h3>
+
                 <ul>
-                  <li>Only one public page can be scanned at a time.</li>
-                  <li>Pages requiring login are not supported.</li>
-                  <li>The system checks ten selected accessibility rules.</li>
-                  <li>Only scan websites you own or are authorised to assess.</li>
+                  <li>
+                    Only one public page can be scanned at a time.
+                  </li>
+
+                  <li>
+                    Pages requiring login are not supported.
+                  </li>
+
+                  <li>
+                    The system checks ten selected
+                    accessibility rules.
+                  </li>
+
+                  <li>
+                    Only scan websites you own or are
+                    authorised to assess.
+                  </li>
                 </ul>
               </div>
 
@@ -179,13 +165,19 @@ function NewScan({ user, onBack, onLogout, onScanComplete }) {
                 className="new-scan-submit"
                 disabled={scanning}
               >
-                {scanning ? 'Scanning...' : '▶ Start assessment'}
+                {scanning
+                  ? 'Scanning...'
+                  : '▶ Start assessment'}
               </button>
 
               {message && (
                 <p
                   className={`new-scan-message ${messageType}`}
-                  role={messageType === 'error' ? 'alert' : 'status'}
+                  role={
+                    messageType === 'error'
+                      ? 'alert'
+                      : 'status'
+                  }
                   aria-live="polite"
                 >
                   {message}

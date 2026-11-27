@@ -1,0 +1,257 @@
+
+/* Scan history content */
+
+.scan-history-content {
+  max-width: 1440px;
+  text-align: left;
+}
+
+.history-panel {
+  min-height: 330px;
+  padding: 24px;
+}
+
+/* Panel heading */
+
+.history-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.history-panel-header h2 {
+  margin: 0;
+  color: #10244b;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.history-scan-count {
+  color: #52647e;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* History table */
+
+.history-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.history-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.history-table th {
+  padding: 13px 10px;
+  border-bottom: 1px solid #dce5f2;
+  color: #52647e;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.history-table td {
+  padding: 18px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #52647e;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.history-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.history-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+/* Website information */
+
+.history-website-cell {
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.history-website-cell strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #10244b;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.history-website-url {
+  display: block;
+  color: #52647e;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.history-date-cell {
+  min-width: 120px;
+  line-height: 1.6;
+}
+
+.history-table .history-total-cell {
+  color: #10244b;
+  font-weight: 600;
+}
+
+/* Priority indicators */
+
+.history-priority {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.history-priority.high {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.history-priority.medium {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.history-priority.low {
+  background: #d1fae5;
+  color: #166534;
+}
+
+/* View results button */
+
+.history-view-button {
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.history-view-button:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.history-view-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Empty state */
+
+.history-empty {
+  padding: 55px 20px;
+  text-align: center;
+}
+
+.history-empty h3 {
+  margin: 0 0 12px;
+  color: #10244b;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.history-empty p {
+  margin: 0 auto 20px;
+  color: #52647e;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.history-start-button {
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 7px;
+  background: #2563eb;
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-start-button:hover {
+  background: #1d4ed8;
+}
+
+/* Loading and error messages */
+
+.history-loading {
+  padding: 30px 0;
+  color: #52647e;
+  font-size: 13px;
+  text-align: center;
+}
+
+.history-error {
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+/* Unavailable navigation items */
+
+.dashboard-layout:has(.scan-history-content)
+.dashboard-nav-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dashboard-layout:has(.scan-history-content)
+.dashboard-nav-item:disabled:hover {
+  background: transparent;
+  color: #c5d1e5;
+}
+
+/* Tablet */
+
+@media (max-width: 1100px) {
+  .history-panel {
+    padding: 20px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 650px) {
+  .history-panel {
+    padding: 16px;
+  }
+
+  .history-panel-header h2 {
+    font-size: 15px;
+  }
+
+  .history-table {
+    min-width: 760px;
+  }
+
+  .history-empty {
+    padding: 40px 12px;
+  }
+}
