@@ -1,36 +1,43 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
+  <title>Accessible Test Page</title>
 </head>
-<div role="checkbox">
-  Accept terms and conditions
-</div>
+
 <body>
 
   <h1>Accessibility Test Page</h1>
 
-  <img src="missing-image.jpg">
+  <img src="missing-image.jpg" alt="Sample test image">
 
-  <button></button>
+  <button type="button">Submit</button>
 
-  <a href="https://example.com"></a>
+  <a href="https://example.com">Visit Example Website</a>
 
   <form>
-    <input type="text">
+    <label for="full-name">Full Name</label>
+    <input type="text" id="full-name" name="full-name">
   </form>
 
-  <h3>Section One</h3>
-  <h5>Section Two</h5>
+  <h2>Section One</h2>
+  <h3>Section Two</h3>
 
-  <h2></h2>
+  <h2>Additional Information</h2>
 
-  <p style="color: #cccccc; background: #ffffff;">
-    This text has low colour contrast.
+  <p style="color: #1f2937; background: #ffffff;">
+    This text has sufficient colour contrast.
   </p>
 
-  <iframe src="https://example.com"></iframe>
+  <label>
+    <input type="checkbox" name="terms">
+    Accept terms and conditions
+  </label>
+
+  <iframe
+    src="https://example.com"
+    title="Example Website">
+  </iframe>
 
 </body>
 </html>

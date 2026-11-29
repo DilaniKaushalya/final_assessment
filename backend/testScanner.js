@@ -8,6 +8,7 @@ const { ISSUE_METADATA } = require("./issueMetadata");
 
 const ACCESSIBILITY_RULES = [
   "image-alt",
+  "aria-required-attr",
   "color-contrast",
   "label",
   "link-name",
@@ -28,10 +29,10 @@ async function runTestScan() {
     const context = await browser.newContext();
 const page = await context.newPage();
     const testFile = path.join(
-      __dirname,
-      "test-pages",
-      "accessibility-test.html"
-    );
+  __dirname,
+  "test-pages",
+  "accessibility-fixed.html"
+);
 
     await page.goto(`file://${testFile}`);
 

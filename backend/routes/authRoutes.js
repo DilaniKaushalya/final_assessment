@@ -1,11 +1,24 @@
-
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const db = require("../database/database");
 const jwt = require("jsonwebtoken");
 const { verifyToken } = require("../middleware/authMiddleware");
+const crypto = require("node:crypto");
+const { rateLimit } = require("express-rate-limit");
+const { sendPasswordResetEmail } = require("../services/emailService");
 
 const router = express.Router();
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many requests. Please try again in 15 minutes.",
+  },
+});
 
 router.post("/signup", async (req, res) => {
   try {
@@ -100,7 +113,10 @@ router.post("/login", async (req, res) => {
     }
 
    const token = jwt.sign(
-  { userId: user.id },
+  {
+    userId: user.id,
+    sessionVersion: user.session_version,
+  },
   process.env.JWT_SECRET,
   { expiresIn: "1d" }
 );
@@ -217,7 +233,7 @@ router.put("/profile", verifyToken, (req, res) => {
 
     // Check whether the current account exists.
     const currentUser = db
-      .prepare("SELECT id FROM users WHERE id = ?")
+      .prepare("SELECT id, email FROM users WHERE id = ?")
       .get(userId);
 
     if (!currentUser) {
@@ -243,11 +259,25 @@ router.put("/profile", verifyToken, (req, res) => {
     }
 
     // Save the updated profile.
+    const updateProfile = db.transaction(() => {
+  db.prepare(`
+    UPDATE users
+    SET full_name = ?, email = ?
+    WHERE id = ?
+  `).run(updatedName, updatedEmail, userId);
+
+  // Invalidate reset tokens if the email has changed.
+  if (currentUser.email !== updatedEmail) {
     db.prepare(`
-      UPDATE users
-      SET full_name = ?, email = ?
-      WHERE id = ?
-    `).run(updatedName, updatedEmail, userId);
+      UPDATE password_reset_tokens
+      SET used_at = ?
+      WHERE user_id = ?
+        AND used_at IS NULL
+    `).run(Date.now(), userId);
+  }
+});
+
+updateProfile();
 
     const updatedUser = db
       .prepare(`
@@ -377,11 +407,27 @@ router.put("/password", verifyToken, async (req, res) => {
       12
     );
 
-    const result = db.prepare(`
-      UPDATE users
-      SET password = ?
-      WHERE id = ? AND password = ?
-    `).run(hashedPassword, userId, user.password);
+    const updatePassword = db.transaction(() => {
+  const result = db.prepare(`
+    UPDATE users
+    SET password = ?
+    WHERE id = ? AND password = ?
+  `).run(hashedPassword, userId, user.password);
+
+  // Invalidate previous password reset links.
+  if (result.changes === 1) {
+    db.prepare(`
+      UPDATE password_reset_tokens
+      SET used_at = ?
+      WHERE user_id = ?
+        AND used_at IS NULL
+    `).run(Date.now(), userId);
+  }
+
+  return result;
+});
+
+const result = updatePassword();
 
     if (result.changes === 0) {
       return res.status(409).json({
@@ -404,4 +450,236 @@ router.put("/password", verifyToken, async (req, res) => {
     });
   }
 });
+
+// Request a password reset link.
+router.post(
+  "/forgot-password",
+  passwordResetLimiter,
+  async (req, res) => {
+    try {
+      const { email } = req.body;
+
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (
+        typeof email !== "string" ||
+        !emailPattern.test(email.trim())
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid email address.",
+        });
+      }
+
+      const user = db
+        .prepare(`
+          SELECT id, full_name, email
+          FROM users
+          WHERE email = ?
+        `)
+        .get(email.trim().toLowerCase());
+
+      const successMessage =
+        "If an account exists with this email, a password reset link will be sent.";
+
+      // Do not reveal whether an email is registered.
+      if (!user) {
+        return res.status(200).json({
+          success: true,
+          message: successMessage,
+        });
+      }
+
+      // Generate a secure random token.
+      const resetToken = crypto
+        .randomBytes(32)
+        .toString("hex");
+
+      const tokenHash = crypto
+        .createHash("sha256")
+        .update(resetToken)
+        .digest("hex");
+
+      const expiresAt = Date.now() + 15 * 60 * 1000;
+
+      // Replace previous reset tokens.
+      const saveToken = db.transaction(() => {
+        db.prepare(`
+          DELETE FROM password_reset_tokens
+          WHERE user_id = ?
+        `).run(user.id);
+
+        db.prepare(`
+          INSERT INTO password_reset_tokens
+          (user_id, token_hash, expires_at)
+          VALUES (?, ?, ?)
+        `).run(user.id, tokenHash, expiresAt);
+      });
+
+      saveToken();
+
+      // Send the reset link to the registered email.
+      try {
+        await sendPasswordResetEmail(
+          user.email,
+          user.full_name,
+          resetToken
+        );
+      } catch (error) {
+        db.prepare(`
+          DELETE FROM password_reset_tokens
+          WHERE token_hash = ?
+        `).run(tokenHash);
+
+       console.error("Password reset email delivery failed:", error.message);
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: successMessage,
+      });
+
+    } catch (error) {
+      console.error("Forgot password request failed.");
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to process your request. Please try again.",
+      });
+    }
+  }
+);
+// Reset the password using a valid reset token.
+router.post(
+  "/reset-password",
+  passwordResetLimiter,
+  async (req, res) => {
+    try {
+      const {
+        token,
+        newPassword,
+        confirmPassword,
+      } = req.body;
+
+      if (
+        typeof token !== "string" ||
+        !/^[a-f0-9]{64}$/.test(token) ||
+        typeof newPassword !== "string" ||
+        typeof confirmPassword !== "string"
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid reset request.",
+        });
+      }
+
+      if (newPassword.length < 8) {
+        return res.status(400).json({
+          success: false,
+          message: "Password must contain at least 8 characters.",
+        });
+      }
+
+      if (Buffer.byteLength(newPassword, "utf8") > 72) {
+        return res.status(400).json({
+          success: false,
+          message: "Password is too long.",
+        });
+      }
+
+      if (newPassword !== confirmPassword) {
+        return res.status(400).json({
+          success: false,
+          message: "Passwords do not match.",
+        });
+      }
+
+      const tokenHash = crypto
+        .createHash("sha256")
+        .update(token)
+        .digest("hex");
+
+      const resetRecord = db.prepare(`
+        SELECT id, user_id
+        FROM password_reset_tokens
+        WHERE token_hash = ?
+          AND used_at IS NULL
+          AND expires_at > ?
+      `).get(tokenHash, Date.now());
+
+      if (!resetRecord) {
+        return res.status(400).json({
+          success: false,
+          message: "This reset link is invalid or has expired.",
+        });
+      }
+
+      const hashedPassword = await bcrypt.hash(
+        newPassword,
+        12
+      );
+
+      // Update the password and consume the token together.
+      const resetPassword = db.transaction(() => {
+        const now = Date.now();
+
+        const result = db.prepare(`
+          UPDATE password_reset_tokens
+          SET used_at = ?
+          WHERE id = ?
+            AND used_at IS NULL
+            AND expires_at > ?
+        `).run(now, resetRecord.id, now);
+
+        if (result.changes !== 1) {
+          return false;
+        }
+
+        const updatedUser = db.prepare(`
+          UPDATE users
+          SET password = ?,
+              session_version = session_version + 1
+          WHERE id = ?
+        `).run(
+          hashedPassword,
+          resetRecord.user_id
+        );
+
+        if (updatedUser.changes !== 1) {
+          throw new Error("User account not found.");
+        }
+
+        // Invalidate any other reset tokens.
+        db.prepare(`
+          UPDATE password_reset_tokens
+          SET used_at = ?
+          WHERE user_id = ?
+            AND used_at IS NULL
+        `).run(now, resetRecord.user_id);
+
+        return true;
+      });
+
+      if (!resetPassword()) {
+        return res.status(400).json({
+          success: false,
+          message: "This reset link is invalid or has expired.",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Your password has been reset successfully.",
+      });
+
+    } catch (error) {
+      console.error("Password reset failed.");
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to reset your password. Please try again.",
+      });
+    }
+  }
+);
 module.exports = router;

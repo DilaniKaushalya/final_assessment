@@ -634,7 +634,7 @@ case "color-contrast": {
 
   // Read the current and required contrast ratios.
   const contrastMatch = failureSummary.match(
-    /contrast ratio of\s+([\d.]+)/i
+    /insufficient color contrast(?: ratio)? of\s+([\d.]+)/i
   );
 
   const expectedMatch = failureSummary.match(
