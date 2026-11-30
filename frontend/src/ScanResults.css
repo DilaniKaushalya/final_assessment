@@ -576,6 +576,49 @@
 .results-website-actions {
   flex-wrap: wrap;
 }
+
+/* Download assessment report button */
+.results-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 18px;
+  background: #1e4e9d;
+  color: #ffffff;
+  border: 1px solid #1e4e9d;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.results-download-button:hover {
+  background: #163b7a;
+}
+
+.results-download-button:focus-visible {
+  outline: 3px solid #1e4e9d;
+  outline-offset: 3px;
+}
+
+.results-download-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.results-website-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 650px) {
+  .results-download-button {
+    width: 100%;
+  }
+}
+
 @media (max-width: 650px) {
   .results-filter-bar {
     flex-direction: column;

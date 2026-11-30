@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import Sidebar from './components/Sidebar';
+import DashboardLayout from './components/DashboardLayout';
+import { generateReport } from './utils/generateReport';
 import './Dashboard.css';
 import './ScanResults.css';
 
@@ -26,6 +27,8 @@ function ScanResults({
   onDashboard,
   onNewScan,
   onScanHistory,
+  onReports,
+  onSettings,
   onViewIssue,
   onRescanComplete,
   onViewComparison,
@@ -41,10 +44,13 @@ function ScanResults({
 
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState('');
+  const [reportError, setReportError] = useState('');
 
   // Highlight the relevant sidebar menu.
   const activePage =
-    backPage === 'scanHistory'
+  backPage === 'reports'
+    ? 'reports'
+    : backPage === 'scanHistory'
       ? 'scanHistory'
       : 'newScan';
 
@@ -127,6 +133,17 @@ async function handleRescan() {
     setRescanning(false);
   }
 }
+  // Download the complete assessment, regardless of active filters.
+  function handleDownloadReport() {
+    setReportError('');
+
+    try {
+      generateReport(results);
+    } catch (error) {
+      setReportError(error.message || 'Unable to generate the report.');
+    }
+  }
+
   // Restore the complete list of issues.
   function resetFilters() {
     setSelectedPriority('All');
@@ -145,40 +162,20 @@ async function handleRescan() {
       .join(', ');
   }
 
-  return (
-    <div className="dashboard-layout">
-
-      {/* Shared sidebar */}
-      <Sidebar
-        activePage={activePage}
-        onDashboard={onDashboard}
-        onNewScan={onNewScan}
-        onScanHistory={onScanHistory}
-        onLogout={onLogout}
-      />
-
-      <div className="dashboard-main">
-
-        {/* Page header */}
-        <header className="dashboard-header">
-          <div>
-            <p className="dashboard-breadcrumb">
-              AccessPilot / Developer workspace
-            </p>
-
-            <h1>Assessment results</h1>
-          </div>
-
-          <div className="dashboard-user">
-            <span>
-              {user?.fullName || 'Developer'}
-            </span>
-
-            <span aria-hidden="true">⌄</span>
-          </div>
-        </header>
-
-        <main className="dashboard-content results-dashboard-content">
+ return (
+  <DashboardLayout
+    title="Assessment results"
+    activePage={activePage}
+    user={user}
+    onDashboard={onDashboard}
+    onNewScan={onNewScan}
+    onScanHistory={onScanHistory}
+    onReports={onReports}
+    onSettings={onSettings}
+    onLogout={onLogout}
+    disabled={rescanning}
+  >
+    <main className="dashboard-content results-dashboard-content">
 
           {/* Return to the previous page */}
           <button
@@ -188,9 +185,11 @@ async function handleRescan() {
           >
             <span aria-hidden="true">← </span>
 
-            {backPage === 'scanHistory'
-              ? 'Back to Scan History'
-              : 'Back to Dashboard'}
+            {backPage === 'reports'
+  ? 'Back to Reports'
+  : backPage === 'scanHistory'
+    ? 'Back to Scan History'
+    : 'Back to Dashboard'}
           </button>
 
           <p className="dashboard-welcome">
@@ -241,6 +240,14 @@ async function handleRescan() {
 >
   {rescanning ? 'Re-scanning...' : 'Re-scan Website'}
 </button>
+              <button
+                type="button"
+                className="results-download-button"
+                onClick={handleDownloadReport}
+                disabled={rescanning || !Array.isArray(results?.violations)}
+              >
+                Download Report
+              </button>
             </div>
           </section>
 
@@ -276,6 +283,12 @@ async function handleRescan() {
     {rescanError}
   </div>
 )}
+
+          {reportError && (
+            <div className="results-rescan-error" role="alert">
+              {reportError}
+            </div>
+          )}
 
           {/* Priority summary */}
           <section
@@ -393,11 +406,11 @@ async function handleRescan() {
                   No selected accessibility violations detected
                 </h3>
 
-                <p>
-                  The automated scan did not detect violations
-                  among the ten selected rules. Manual
-                  accessibility testing is still recommended.
-                </p>
+              <p>
+                The automated scan did not detect violations
+                among the selected accessibility rules. Manual
+                accessibility testing is still recommended.
+              </p>
               </div>
 
             ) : filteredViolations.length === 0 ? (
@@ -500,9 +513,8 @@ async function handleRescan() {
             )}
           </section>
 
-        </main>
-      </div>
-    </div>
+            </main>
+  </DashboardLayout>
   );
 }
 

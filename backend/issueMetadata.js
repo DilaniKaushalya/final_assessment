@@ -56,28 +56,28 @@ const ISSUE_METADATA = {
   },
 
   "document-title": {
-    priority: "Medium",
-    userGroups: ["B", "C"],
-    wcag: ["2.4.2"],
-    explanation:
-      "A missing page title can make it difficult to identify the page."
-  },
+  priority: "Medium",
+  userGroups: ["B", "LV", "M", "C"],
+  wcag: ["2.4.2"],
+  explanation:
+    "A missing page title can make it difficult to identify the page."
+},
 
   "frame-title": {
     priority: "Medium",
     userGroups: ["B", "M"],
-    wcag: ["2.4.1", "4.1.2"],
+    wcag: ["4.1.2"],
     explanation:
       "Frames without descriptive titles can be difficult to identify and navigate."
   },
 
   "heading-order": {
-    priority: "Low",
-    userGroups: ["B", "C"],
-    wcag: [],
-    explanation:
-      "Incorrect heading order can make page structure more difficult to understand."
-  },
+  priority: "Low",
+  userGroups: ["B", "C"],
+  wcag: [],
+  explanation:
+    "Incorrect heading order can make page structure more difficult to understand."
+},
 
   "empty-heading": {
     priority: "Low",

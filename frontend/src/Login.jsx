@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import './App.css';
 
-function Login({ onSignup, onLogin }) {
+function Login({ onSignup, onLogin, onForgotPassword }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -201,7 +201,13 @@ function Login({ onSignup, onLogin }) {
                   )
                 }
               >
-                Forgot password?
+               <button
+  type="button"
+  className="forgot-password-link"
+  onClick={onForgotPassword}
+>
+  Forgot password?
+</button>
               </button>
             </div>
 

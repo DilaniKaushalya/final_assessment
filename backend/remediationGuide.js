@@ -35,18 +35,27 @@ function getRemediation(issueId, node) {
 
       let recommendation =
         "This image is missing an alt attribute. If it provides useful information, add a meaningful description. If it is purely decorative, use an empty alt attribute.";
+let suggestedAlt = "Describe the image";
 
-      let suggestedAlt = "Describe the image";
+// Check for possible decorative image indicators.
+const isPossiblyDecorative =
+  /\s+role\s*=\s*["'](?:presentation|none)["']/i.test(imageHtml) ||
+  /\s+aria-hidden\s*=\s*["']true["']/i.test(imageHtml);
 
-      if (isLinkedImage) {
-        recommendation =
-          "This image is inside a link and is missing alternative text. If the image provides the link's accessible name, describe the link destination or action. Check whether the link already has another accessible name.";
+if (isLinkedImage) {
+  recommendation =
+    "This image is inside a link and is missing alternative text. If the image provides the link's accessible name, describe the link destination or action. Check whether the link already has another accessible name.";
 
-        suggestedAlt = "Describe the link destination";
-      }
+  suggestedAlt = "Describe the link destination";
 
-      // Add the missing alt attribute without changing
-      // the original image attributes.
+} else if (isPossiblyDecorative) {
+  recommendation =
+    "The image attributes suggest that this image may be decorative. If it provides no meaningful information and is not needed to identify an interactive element, use an empty alt attribute. Otherwise, provide meaningful alternative text.";
+
+  suggestedAlt = "";
+}
+
+      // Add the missing alt attribute without changing the original image attributes.
       const fixedImageHtml = imageHtml.replace(
         /<img\b/i,
         `<img alt="${suggestedAlt}"`
@@ -57,12 +66,14 @@ function getRemediation(issueId, node) {
         () => fixedImageHtml
       );
 
-      return {
-        recommendation:
-          recommendation +
-          " The suggested alternative text is a placeholder. Review it before applying the fix.",
-        codeExample: fixedHtml,
-      };
+     return {
+  recommendation:
+    recommendation +
+    (suggestedAlt === ""
+      ? " Confirm the image's decorative purpose before applying this fix."
+      : " The suggested alternative text is a placeholder. Review it before applying the fix."),
+  codeExample: fixedHtml,
+};
     }
 
    
@@ -234,6 +245,14 @@ case "aria-required-attr": {
   const linkHtml = linkMatch[0];
   const imageMatch = html.match(/<img\b[^>]*>/i);
 
+  // Check whether the link removes keyboard focus.
+const removesFocus =
+  /\s+onfocus\s*=\s*(["'])[^"']*\bblur\s*\(/i.test(linkHtml);
+
+const keyboardWarning = removesFocus
+  ? " This link contains an onfocus handler that removes focus. Review and remove this behaviour if it prevents keyboard navigation. Ensure the link has a visible keyboard focus indicator."
+  : "";
+
   let suggestedLabel = "Describe the link destination";
 
   // Read the original link destination.
@@ -301,7 +320,8 @@ case "aria-required-attr": {
     if (!hasAlt || emptyAlt) {
       return {
         recommendation:
-          "This image link has missing or empty alternative text. Add meaningful alternative text that describes the link destination. The original link destination and image attributes are preserved. Review the suggested wording before applying the fix.",
+  "This image link has missing or empty alternative text. Add meaningful alternative text that describes the link destination. The original link destination and image attributes are preserved. Review the suggested wording before applying the fix." +
+  keyboardWarning,
         codeExample: html.replace(
           imageHtml,
           () => fixedImageHtml
@@ -330,7 +350,8 @@ case "aria-required-attr": {
 
   return {
     recommendation:
-      "Add descriptive link text or an appropriate accessible label that explains the link destination. Preserve the original destination and review the suggested label before applying the fix.",
+  "Add descriptive link text or an appropriate accessible label that explains the link destination. Preserve the original destination and review the suggested label before applying the fix." +
+  keyboardWarning,
     codeExample: html.replace(
       linkHtml,
       () => fixedLinkHtml

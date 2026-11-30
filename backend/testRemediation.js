@@ -120,6 +120,72 @@ test("Empty heading child elements", () => {
   assert.ok(result.codeExample.includes("</h3>"));
 });
 
+// Test a potentially decorative image.
+test("Decorative image alternative text", () => {
+  const result = getRemediation("image-alt", {
+    html: '<img src="border.png" role="presentation">'
+  });
+
+  assert.ok(result.codeExample.includes('alt=""'));
+  assert.ok(result.recommendation.includes("decorative"));
+  assert.ok(result.recommendation.includes("Confirm"));
+});
+
+// Test an informative image.
+test("Informative image alternative text", () => {
+  const result = getRemediation("image-alt", {
+    html: '<img src="product.jpg">'
+  });
+
+  assert.ok(
+    result.codeExample.includes('alt="Describe the image"')
+  );
+  assert.ok(result.recommendation.includes("placeholder"));
+});
+
+// Test an image inside a link.
+test("Linked image alternative text", () => {
+  const result = getRemediation("image-alt", {
+    html: '<a href="/about"><img src="icon.png"></a>'
+  });
+
+  assert.ok(
+    result.codeExample.includes('alt="Describe the link destination"')
+  );
+});
+
+// Test keyboard warning for an image link.
+test("Image link keyboard focus warning", () => {
+  const result = getRemediation("link-name", {
+    html: '<a href="home.html" onfocus="blur();"><img src="logo.png"></a>'
+  });
+
+  assert.ok(result.recommendation.includes("removes focus"));
+  assert.ok(result.recommendation.includes("keyboard"));
+  assert.ok(result.codeExample.includes('alt="Home"'));
+});
+
+// Test keyboard warning for a normal link.
+test("Text link keyboard focus warning", () => {
+  const result = getRemediation("link-name", {
+    html: '<a href="/about" onfocus="blur();"></a>'
+  });
+
+  assert.ok(result.recommendation.includes("removes focus"));
+  assert.ok(result.recommendation.includes("keyboard"));
+  assert.ok(result.codeExample.includes('aria-label="About"'));
+});
+
+// Ensure normal links do not receive unnecessary warnings.
+test("Link without keyboard focus removal", () => {
+  const result = getRemediation("link-name", {
+    html: '<a href="/contact"></a>'
+  });
+
+  assert.ok(!result.recommendation.includes("removes focus"));
+  assert.ok(result.codeExample.includes('aria-label="Contact"'));
+});
+
 console.log("\n--- Test Summary ---");
 console.log(`Total tests: ${passed + failed}`);
 console.log(`Passed: ${passed}`);

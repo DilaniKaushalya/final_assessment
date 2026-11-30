@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Sidebar from './components/Sidebar';
+import DashboardLayout from './components/DashboardLayout';
 import './Dashboard.css';
 import './ScanComparison.css';
 
@@ -11,6 +11,8 @@ function ScanComparison({
   onDashboard,
   onNewScan,
   onScanHistory,
+  onReports,
+  onSettings,
   onLogout,
 }) {
   const [selectedStatus, setSelectedStatus] = useState('All');
@@ -39,40 +41,27 @@ function ScanComparison({
     'New',
   ];
 
-  const activePage =
-    backPage === 'scanHistory'
+const activePage =
+  backPage === 'reports'
+    ? 'reports'
+    : backPage === 'scanHistory'
       ? 'scanHistory'
       : 'newScan';
 
   return (
-    <div className="dashboard-layout">
-
-      <Sidebar
-        activePage={activePage}
-        onDashboard={onDashboard}
-        onNewScan={onNewScan}
-        onScanHistory={onScanHistory}
-        onLogout={onLogout}
-      />
-
-      <div className="dashboard-main">
-
-        <header className="dashboard-header">
-          <div>
-            <p className="dashboard-breadcrumb">
-              AccessPilot / Assessment / Comparison
-            </p>
-
-            <h1>Re-scan comparison</h1>
-          </div>
-
-          <div className="dashboard-user">
-            <span>{user?.fullName || 'Developer'}</span>
-            <span aria-hidden="true">⌄</span>
-          </div>
-        </header>
-
-        <main className="dashboard-content comparison-content">
+  <DashboardLayout
+    title="Re-scan comparison"
+    breadcrumb="AccessPilot / Assessment / Comparison"
+    activePage={activePage}
+    user={user}
+    onDashboard={onDashboard}
+    onNewScan={onNewScan}
+    onScanHistory={onScanHistory}
+    onReports={onReports}
+    onSettings={onSettings}
+    onLogout={onLogout}
+  >
+    <main className="dashboard-content comparison-content">
 
           <button
             type="button"
@@ -313,9 +302,8 @@ function ScanComparison({
             </>
           )}
 
-        </main>
-      </div>
-    </div>
+            </main>
+  </DashboardLayout>
   );
 }
 

@@ -7,18 +7,50 @@ import ScanResults from './ScanResults';
 import IssueDetails from './IssueDetails';
 import ScanHistory from './ScanHistory';
 import ScanComparison from './ScanComparison';
+import Reports from './Reports';
+import Settings from './Settings';
+import ForgotPassword from './ForgotPassword';
+import ResetPassword from './ResetPassword';
 
 function App() {
-  const [currentPage, setCurrentPage] = useState('login');
+  const [resetRequest] = useState(() => {
+  const params = new URLSearchParams(window.location.search);
+
+  return {
+    active: params.get('page') === 'reset-password',
+    token: params.get('token') || '',
+  };
+});
+
+const [currentPage, setCurrentPage] = useState(
+  resetRequest.active ? 'resetPassword' : 'login'
+);
   const [user, setUser] = useState(null);
   const [scanResults, setScanResults] = useState(null);
   const [selectedIssue, setSelectedIssue] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [resultsBackPage, setResultsBackPage] = useState('dashboard');
 
+
+  const [settingsTarget, setSettingsTarget] = useState({
+  section: 'profile',
+  requestId: 0,
+});
+
+
   // Check whether the user is already logged in.
   useEffect(() => {
     async function checkSession() {
+      if (resetRequest.active) {
+  window.history.replaceState(
+    null,
+    '',
+    window.location.pathname
+  );
+
+  setCheckingSession(false);
+  return;
+}
       try {
         const response = await fetch(
           'http://localhost:5000/api/auth/me',
@@ -75,6 +107,29 @@ function App() {
   function showDashboard() {
     setCurrentPage('dashboard');
   }
+  async function backToLogin() {
+  try {
+    const response = await fetch(
+      'http://localhost:5000/api/auth/logout',
+      {
+        method: 'POST',
+        credentials: 'include',
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error('Logout failed.');
+    }
+
+    setUser(null);
+    setScanResults(null);
+    setSelectedIssue(null);
+    setResultsBackPage('dashboard');
+    setCurrentPage('login');
+  } catch {
+    alert('Unable to return to login. Please try again.');
+  }
+}
 
   // Navigate to the new scan page.
   function showNewScan() {
@@ -86,11 +141,39 @@ function App() {
     setCurrentPage('scanHistory');
   }
 
-  // Open a previously saved assessment.
+  // Navigate to the reports page.
+  function showReports() {
+    setCurrentPage('reports');
+  }
+
+  // Open settings and select the requested account section.
+function showSettings(section = 'profile') {
+  setSettingsTarget((previous) => ({
+    section: section === 'password' ? 'password' : 'profile',
+    requestId: previous.requestId + 1,
+  }));
+
+  setCurrentPage('settings');
+}
+
+  // Update the current user's profile information.
+  function handleProfileUpdate(updatedUser) {
+    setUser(updatedUser);
+  }
+
+  // Open a previously saved assessment from scan history.
   function showSavedScanResults(results) {
     setScanResults(results);
     setSelectedIssue(null);
     setResultsBackPage('scanHistory');
+    setCurrentPage('results');
+  }
+
+  // Open assessment results from the reports page.
+  function showReportResults(results) {
+    setScanResults(results);
+    setSelectedIssue(null);
+    setResultsBackPage('reports');
     setCurrentPage('results');
   }
 
@@ -141,6 +224,23 @@ function App() {
     return <p>Loading AccessPilot...</p>;
   }
 
+  if (currentPage === 'resetPassword') {
+  return (
+    <ResetPassword
+      token={resetRequest.token}
+      onBackToLogin={backToLogin}
+    />
+  );
+}
+
+if (currentPage === 'forgotPassword' && !user) {
+  return (
+    <ForgotPassword
+      onBackToLogin={() => setCurrentPage('login')}
+    />
+  );
+}
+
   // Authentication pages.
   if (!user) {
     if (currentPage === 'signup') {
@@ -155,6 +255,7 @@ function App() {
       <Login
         onSignup={() => setCurrentPage('signup')}
         onLogin={handleLogin}
+        onForgotPassword={() => setCurrentPage('forgotPassword')}
       />
     );
   }
@@ -166,6 +267,8 @@ function App() {
         user={user}
         onBack={showDashboard}
         onScanHistory={showScanHistory}
+        onReports={showReports}
+        onSettings={showSettings}
         onLogout={handleLogout}
         onScanComplete={handleScanComplete}
       />
@@ -179,11 +282,45 @@ function App() {
         user={user}
         onBack={showDashboard}
         onNewScan={showNewScan}
+        onReports={showReports}
+        onSettings={showSettings}
         onViewResults={showSavedScanResults}
         onLogout={handleLogout}
       />
     );
   }
+
+  // Assessment reports page.
+  if (currentPage === 'reports') {
+    return (
+      <Reports
+        user={user}
+        onDashboard={showDashboard}
+        onNewScan={showNewScan}
+        onScanHistory={showScanHistory}
+        onSettings={showSettings}
+        onViewResults={showReportResults}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  // Account settings page.
+if (currentPage === 'settings') {
+  return (
+    <Settings
+      user={user}
+      settingsTarget={settingsTarget}
+      onDashboard={showDashboard}
+      onNewScan={showNewScan}
+      onScanHistory={showScanHistory}
+      onReports={showReports}
+      onSettings={showSettings}
+      onProfileUpdate={handleProfileUpdate}
+      onLogout={handleLogout}
+    />
+  );
+}
 
   // Selected issue details and remediation page.
   if (
@@ -201,6 +338,8 @@ function App() {
         onDashboard={showDashboard}
         onNewScan={showNewScan}
         onScanHistory={showScanHistory}
+        onReports={showReports}
+        onSettings={showSettings}
         onLogout={handleLogout}
       />
     );
@@ -220,6 +359,8 @@ function App() {
         onDashboard={showDashboard}
         onNewScan={showNewScan}
         onScanHistory={showScanHistory}
+        onReports={showReports}
+        onSettings={showSettings}
         onLogout={handleLogout}
       />
     );
@@ -236,6 +377,8 @@ function App() {
         onDashboard={showDashboard}
         onNewScan={showNewScan}
         onScanHistory={showScanHistory}
+        onReports={showReports}
+        onSettings={showSettings}
         onViewIssue={showIssueDetails}
         onRescanComplete={handleRescanComplete}
         onViewComparison={showScanComparison}
@@ -252,6 +395,8 @@ function App() {
       onScanComplete={handleScanComplete}
       onNewScan={showNewScan}
       onScanHistory={showScanHistory}
+      onReports={showReports}
+      onSettings={showSettings}
     />
   );
 }

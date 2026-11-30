@@ -31,7 +31,7 @@ const page = await context.newPage();
     const testFile = path.join(
   __dirname,
   "test-pages",
-  "accessibility-fixed.html"
+  "accessibility-test.html"
 );
 
     await page.goto(`file://${testFile}`);

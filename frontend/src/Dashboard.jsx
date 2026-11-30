@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Sidebar from './components/Sidebar';
+import DashboardLayout from './components/DashboardLayout';
 import './Dashboard.css';
 
 function Dashboard({
@@ -8,6 +8,8 @@ function Dashboard({
   onScanComplete,
   onNewScan,
   onScanHistory,
+  onReports,
+  onSettings,
 }) {
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -184,36 +186,20 @@ function Dashboard({
   }
 
   return (
-    <div className="dashboard-layout">
-
-      {/* Shared sidebar */}
-      <Sidebar
-        activePage="dashboard"
-        onDashboard={() => {}}
-        onNewScan={scanning ? undefined : onNewScan}
-        onScanHistory={scanning ? undefined : onScanHistory}
-        onLogout={onLogout}
-      />
-
-      <div className="dashboard-main">
-
-        {/* Dashboard header */}
-        <header className="dashboard-header">
-          <div>
-            <p className="dashboard-breadcrumb">
-              AccessPilot / Developer workspace
-            </p>
-
-            <h1>Dashboard</h1>
-          </div>
-
-          <div className="dashboard-user">
-            <span>{user?.fullName || 'Developer'}</span>
-            <span aria-hidden="true">⌄</span>
-          </div>
-        </header>
-
-        <main className="dashboard-content">
+  <DashboardLayout
+    title="Dashboard"
+    activePage="dashboard"
+    user={user}
+    onDashboard={() => {}}
+    onNewScan={onNewScan}
+    onScanHistory={onScanHistory}
+    onReports={onReports}
+    onSettings={onSettings}
+    onLogout={onLogout}
+    disabled={scanning}
+  >
+    <main className="dashboard-content">
+          
 
           <p className="dashboard-welcome">
             Welcome back! Here is your accessibility
@@ -491,10 +477,8 @@ function Dashboard({
             )}
 
           </section>
-
-        </main>
-      </div>
-    </div>
+    </main>
+  </DashboardLayout>
   );
 }
 

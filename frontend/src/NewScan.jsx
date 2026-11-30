@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import Sidebar from './components/Sidebar';
+import DashboardLayout from './components/DashboardLayout';
 import './Dashboard.css';
 import './NewScan.css';
 
@@ -7,6 +7,8 @@ function NewScan({
   user,
   onBack,
   onScanHistory,
+  onReports,
+  onSettings,
   onLogout,
   onScanComplete,
 }) {
@@ -70,36 +72,21 @@ function NewScan({
   }
 
   return (
-    <div className="dashboard-layout">
+  <DashboardLayout
+    title="Start a new scan"
+    activePage="newScan"
+    user={user}
+    onDashboard={onBack}
+    onNewScan={() => {}}
+    onScanHistory={onScanHistory}
+    onReports={onReports}
+    onSettings={onSettings}
+    onLogout={onLogout}
+    disabled={scanning}
+  >
+    <main className="dashboard-content new-scan-content">
 
-      {/* Shared sidebar */}
-      <Sidebar
-        activePage="newScan"
-        onDashboard={scanning ? undefined : onBack}
-        onNewScan={() => {}}
-        onScanHistory={scanning ? undefined : onScanHistory}
-        onLogout={onLogout}
-      />
 
-      <div className="dashboard-main">
-
-        {/* Page header */}
-        <header className="dashboard-header">
-          <div>
-            <p className="dashboard-breadcrumb">
-              AccessPilot / Developer workspace
-            </p>
-
-            <h1>Start a new scan</h1>
-          </div>
-
-          <div className="dashboard-user">
-            <span>{user?.fullName || 'Developer'}</span>
-            <span aria-hidden="true">⌄</span>
-          </div>
-        </header>
-
-        <main className="dashboard-content new-scan-content">
           <p className="dashboard-welcome">
             Assess one publicly accessible webpage at a time.
           </p>
@@ -149,7 +136,7 @@ function NewScan({
                   </li>
 
                   <li>
-                    The system checks ten selected
+                    The system checks 11 selected
                     accessibility rules.
                   </li>
 
@@ -185,9 +172,8 @@ function NewScan({
               )}
             </form>
           </section>
-        </main>
-      </div>
-    </div>
+                    </main>
+  </DashboardLayout>
   );
 }
 

@@ -70,6 +70,13 @@ router.post("/", verifyToken, async (req, res) => {
       JSON.stringify(results)
     );
 
+    // Retrieve the actual assessment date from the saved scan.
+      const scanRecord = db.prepare(`
+        SELECT created_at
+        FROM scans
+        WHERE id = ? AND user_id = ?
+      `).get(savedScan.lastInsertRowid, userId);
+
     // Return the scan results and saved scan ID
     return res.status(200).json({
       success: true,
@@ -77,6 +84,8 @@ router.post("/", verifyToken, async (req, res) => {
       data: {
         ...results,
         scanId: Number(savedScan.lastInsertRowid),
+        url: validatedUrl.href,
+        createdAt: scanRecord.created_at,
       },
     });
   } catch (error) {
@@ -273,6 +282,13 @@ router.post("/rescan/:id", verifyToken, async (req, res) => {
       previousScanId
     );
 
+    // Retrieve the assessment date of the new scan.
+      const scanRecord = db.prepare(`
+        SELECT created_at
+        FROM scans
+        WHERE id = ? AND user_id = ?
+      `).get(savedScan.lastInsertRowid, userId);
+
     // Return the new assessment and comparison results
     return res.status(200).json({
       success: true,
@@ -282,6 +298,7 @@ router.post("/rescan/:id", verifyToken, async (req, res) => {
         scanId: Number(savedScan.lastInsertRowid),
         previousScanId,
         url: validatedUrl.href,
+        createdAt: scanRecord.created_at,
       },
     });
 

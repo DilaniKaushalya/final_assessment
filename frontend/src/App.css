@@ -408,7 +408,26 @@ input {
   opacity: 0.7;
   cursor: not-allowed;
 }
+.forgot-password-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
 
+.forgot-password-link:hover {
+  text-decoration: underline;
+}
+
+.forgot-password-link:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
 
 /* Tablet and mobile */
 

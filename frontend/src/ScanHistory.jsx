@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Sidebar from './components/Sidebar';
+import DashboardLayout from './components/DashboardLayout';
 import './Dashboard.css';
 import './ScanHistory.css';
 
@@ -7,6 +7,8 @@ function ScanHistory({
   user,
   onBack,
   onNewScan,
+  onReports,
+  onSettings,
   onViewResults,
   onLogout,
 }) {
@@ -93,46 +95,20 @@ function ScanHistory({
     ).toLocaleString();
   }
 
-  return (
-    <div className="dashboard-layout">
-
-      {/* Shared sidebar */}
-      <Sidebar
-        activePage="scanHistory"
-        onDashboard={
-          openingScanId !== null ? undefined : onBack
-        }
-        onNewScan={
-          openingScanId !== null ? undefined : onNewScan
-        }
-        onScanHistory={() => {}}
-        onLogout={onLogout}
-      />
-
-      {/* Main workspace */}
-      <div className="dashboard-main">
-
-        {/* Page header */}
-        <header className="dashboard-header">
-          <div>
-            <p className="dashboard-breadcrumb">
-              AccessPilot / Developer workspace
-            </p>
-
-            <h1>Scan History</h1>
-          </div>
-
-          <div className="dashboard-user">
-            <span>
-              {user?.fullName || 'Developer'}
-            </span>
-
-            <span aria-hidden="true">⌄</span>
-          </div>
-        </header>
-
-        {/* Scan history content */}
-        <main className="dashboard-content scan-history-content">
+ return (
+  <DashboardLayout
+    title="Scan History"
+    activePage="scanHistory"
+    user={user}
+    onDashboard={onBack}
+    onNewScan={onNewScan}
+    onScanHistory={() => {}}
+    onReports={onReports}
+    onSettings={onSettings}
+    onLogout={onLogout}
+    disabled={openingScanId !== null}
+  >
+    <main className="dashboard-content scan-history-content">
           <p className="dashboard-welcome">
             View your previous accessibility assessments.
           </p>
@@ -280,9 +256,8 @@ function ScanHistory({
               </div>
             )}
           </section>
-        </main>
-      </div>
-    </div>
+            </main>
+  </DashboardLayout>
   );
 }
 
