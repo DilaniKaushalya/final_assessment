@@ -45,12 +45,12 @@ async function getCompleteElementHtml(page, target) {
           .replace(new RegExp(`</${tagName}>$`, "i"), "");
       }
 
-      // Preserve the complete HTML for other affected elements.
+      
       return node.outerHTML;
     });
 
   } catch (error) {
-    // Fall back to axe-core HTML if extraction fails.
+    
     return null;
   }
 }
