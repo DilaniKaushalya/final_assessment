@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import DashboardLayout from './components/DashboardLayout';
 import './Dashboard.css';
@@ -24,14 +25,14 @@ function IssueDetails({
   onLogout,
 }) {
   const [copiedItem, setCopiedItem] = useState('');
+  const [selectedElementIndex, setSelectedElementIndex] = useState(0);
 
-  //sidebar menu.
-const activePage =
-  backPage === 'reports'
-    ? 'reports'
-    : backPage === 'scanHistory'
-      ? 'scanHistory'
-      : 'newScan';
+  const activePage =
+    backPage === 'reports'
+      ? 'reports'
+      : backPage === 'scanHistory'
+        ? 'scanHistory'
+        : 'newScan';
 
   if (!issue) {
     return (
@@ -46,29 +47,64 @@ const activePage =
     );
   }
 
-  const priority = issue.priority || 'Low';
+  const priority = issue.priority || 'Unclassified';
   const affectedGroups = issue.affectedUserGroups || [];
   const wcagCriteria = issue.wcagCriteria || [];
   const affectedElements = issue.elements || [];
 
-  const firstElement = affectedElements[0];
+  const activeElementIndex =
+    selectedElementIndex < affectedElements.length
+      ? selectedElementIndex
+      : 0;
 
-  const elementSelector = Array.isArray(firstElement?.target)
-    ? firstElement.target.join(', ')
-    : firstElement?.target || '';
+  const selectedElement = affectedElements[activeElementIndex];
+const visualLocation = selectedElement?.visualLocation;
+
+const visualScreenshot = visualLocation?.screenshot;
+
+const hasVisualScreenshot =
+  typeof visualScreenshot === 'string' &&
+  visualScreenshot.startsWith('data:image/jpeg;base64,');
+  const affectedPageUrl =
+    selectedElement?.pageUrl ||
+    issue.pageUrl ||
+    websiteUrl ||
+    '';
+
+  const affectedPageTitle =
+    selectedElement?.pageTitle ||
+    issue.pageTitle ||
+    'Affected website page';
+
+  const hasRecordedPageUrl = Boolean(
+    selectedElement?.pageUrl || issue.pageUrl
+  );
+
+  const canOpenPage = /^https?:\/\//i.test(affectedPageUrl);
+
+  const elementSelector = Array.isArray(selectedElement?.target)
+    ? selectedElement.target.join(' → ')
+    : selectedElement?.target || '';
 
   const originalCode =
-    firstElement?.html || 'HTML element unavailable';
+    selectedElement?.html || 'HTML element unavailable';
+
+  // Support individual remediation and older saved scans.
+  const availableCode =
+    selectedElement?.codeExample ||
+    (activeElementIndex === 0 ? issue.codeExample : '');
 
   const suggestedCode =
-    issue.codeExample || 'No code example available.';
+    availableCode ||
+    'No individual code example available. Please re-scan the website.';
+
+  const selectedRemediation =
+    selectedElement?.remediation ||
+    (activeElementIndex === 0 ? issue.remediation : '') ||
+    'Individual remediation is unavailable. Re-scan the website to generate updated guidance.';
 
   const totalAffectedElements =
     issue.totalAffectedElements ?? affectedElements.length;
-
-  // The first element is already displayed in Quick Fix Guide.
-  // Only show additional elements in Detailed Remediation.
-  const additionalElements = affectedElements.slice(1);
 
   async function copyToClipboard(text, item) {
     if (!text) return;
@@ -81,328 +117,366 @@ const activePage =
     }
   }
 
-  function formatSelector(target) {
-    if (Array.isArray(target)) {
-      return target.join(', ');
-    }
+  return (
+    <DashboardLayout
+      title="Issue details"
+      activePage={activePage}
+      user={user}
+      onDashboard={onDashboard}
+      onNewScan={onNewScan}
+      onScanHistory={onScanHistory}
+      onReports={onReports}
+      onSettings={onSettings}
+      onLogout={onLogout}
+    >
+      <main className="dashboard-content issue-details-content">
 
-    return target || 'Selector unavailable';
-  }
-return (
-  <DashboardLayout
-    title="Issue details"
-    activePage={activePage}
-    user={user}
-    onDashboard={onDashboard}
-    onNewScan={onNewScan}
-    onScanHistory={onScanHistory}
-    onReports={onReports}
-    onSettings={onSettings}
-    onLogout={onLogout}
-  >
-    <main className="dashboard-content issue-details-content">
-  
-          <p className="issue-details-subtitle">
-            Locate accessibility issues and review suggested fixes.
-          </p>
+        {/* Back navigation */}
+        <button
+          type="button"
+          className="id-back"
+          onClick={onBack}
+        >
+          ← Back to assessment results
+        </button>
 
-          <button
-            type="button"
-            className="issue-details-back"
-            onClick={onBack}
-          >
-            ← Back to assessment results
-          </button>
-
-          {/* Issue heading */}
-          <section className="issue-details-heading">
-            <div>
-              <p className="issue-details-website">
-                {websiteUrl}
-              </p>
-
-              <h2>{issue.help || issue.id}</h2>
-            </div>
+        {/* Issue summary */}
+        <section
+          className="id-card"
+          aria-labelledby="id-issue-title"
+        >
+          <div className="id-row">
+            <h2 id="id-issue-title">
+              {issue.help || issue.id}
+            </h2>
 
             <span
-              className={`issue-details-priority ${priority.toLowerCase()}`}
+              className={`id-priority ${priority.toLowerCase()}`}
             >
               {priority} priority
             </span>
-          </section>
-
-          {/* Quick Fix Guide */}
-          <section className="issue-details-card quick-fix-card">
-            <div className="quick-fix-header">
-              <div>
-                <h3>Quick Fix Guide</h3>
-                <p>
-                  Follow these steps to locate and fix this issue.
-                </p>
-              </div>
-
-              <span className="quick-fix-label">
-                Developer guidance
-              </span>
-            </div>
-
-            <div className="quick-fix-steps">
-              {/* Step 1 */}
-              <div className="quick-fix-step">
-                <span className="quick-fix-number">1</span>
-
-                <div>
-                  <h4>Locate the affected element</h4>
-
-                  <p>
-                    Use the CSS selector to find the element
-                    in your website code or browser developer tools.
-                  </p>
-                </div>
-              </div>
-
-              <div className="quick-fix-selector">
-                <div className="quick-fix-code-header">
-                  <span>Element selector</span>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyToClipboard(elementSelector, 'selector')
-                    }
-                    disabled={!elementSelector}
-                  >
-                    {copiedItem === 'selector'
-                      ? 'Copied!'
-                      : 'Copy selector'}
-                  </button>
-                </div>
-
-                <pre>
-                  <code>
-                    {elementSelector || 'Selector unavailable'}
-                  </code>
-                </pre>
-              </div>
-
-              {/* Step 2 */}
-              <div className="quick-fix-step">
-                <span className="quick-fix-number">2</span>
-
-                <div>
-                  <h4>Review the suggested fix</h4>
-
-                  <p>
-                    Compare the affected HTML with the suggested
-                    code example and adapt it to your website.
-                  </p>
-                </div>
-              </div>
-
-              <div className="quick-fix-code-grid">
-                <div className="quick-fix-code-box">
-                  <div className="quick-fix-code-header">
-                    <span>Before — Affected HTML</span>
-                  </div>
-
-                  <pre className="quick-fix-before">
-                    <code>{originalCode}</code>
-                  </pre>
-                </div>
-
-                <div className="quick-fix-code-box">
-                  <div className="quick-fix-code-header">
-                    <span>Suggested fix</span>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyToClipboard(suggestedCode, 'fix')
-                      }
-                      disabled={!issue.codeExample}
-                    >
-                      {copiedItem === 'fix'
-                        ? 'Copied!'
-                        : 'Copy code'}
-                    </button>
-                  </div>
-
-                  <pre className="quick-fix-after">
-                    <code>{suggestedCode}</code>
-                  </pre>
-                </div>
-              </div>
-
-              {/* Step 3 */}
-              <div className="quick-fix-step">
-                <span className="quick-fix-number">3</span>
-
-                <div>
-                  <h4>Apply the change and re-scan</h4>
-
-                  <p>
-                    Update the original website code, save your
-                    changes and run another assessment to check
-                    whether the issue is resolved.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <p className="quick-fix-disclaimer">
-              Suggested code is a general example, not an automatic
-              replacement. Review it before applying any changes.
-            </p>
-
-            {copiedItem === 'error' && (
-              <p role="alert">
-                Copy failed. Please select and copy the text manually.
-              </p>
-            )}
-          </section>
-
-          {/* About this issue and affected users */}
-          <div className="issue-details-grid">
-            {/* About this issue */}
-            <section className="issue-details-card">
-              <h3>About this issue</h3>
-
-              <p>
-                {issue.explanation ||
-                  issue.description ||
-                  'No additional explanation is available.'}
-              </p>
-
-              <h4>Related WCAG criteria</h4>
-
-              <div className="issue-details-tags">
-                {wcagCriteria.length > 0 ? (
-                  wcagCriteria.map((criterion) => (
-                    <span
-                      className="issue-details-tag"
-                      key={criterion}
-                    >
-                      WCAG {criterion}
-                    </span>
-                  ))
-                ) : (
-                  <p>No WCAG criteria available.</p>
-                )}
-              </div>
-            </section>
-
-            {/* Potentially affected users */}
-            <section className="issue-details-card">
-              <h3>Potentially affected users</h3>
-
-              <p>
-                This issue may create accessibility barriers
-                for the following user groups.
-              </p>
-
-              <div className="issue-details-tags">
-                {affectedGroups.length > 0 ? (
-                  affectedGroups.map((group) => (
-                    <span
-                      className="issue-details-user-tag"
-                      key={group}
-                    >
-                      {userGroupNames[group] || group}
-                    </span>
-                  ))
-                ) : (
-                  <p>No user group mapping available.</p>
-                )}
-              </div>
-
-              <p className="issue-details-helper">
-                These mappings indicate potential impact,
-                not a confirmed experience for every user.
-              </p>
-            </section>
           </div>
 
-          {/* Detailed Remediation */}
-          <section className="issue-details-card issue-details-remediation">
-            <h3>Detailed remediation</h3>
+          <p>
+            {issue.explanation ||
+              issue.description ||
+              'No explanation available.'}
+          </p>
+
+          <div className="id-meta">
+            <div>
+              <h3 className="id-meta-heading">
+                Related WCAG criteria
+              </h3>
+
+              <div className="id-tags">
+                {wcagCriteria.length > 0
+                  ? wcagCriteria.map((criterion) => (
+                      <span key={criterion}>
+                        WCAG {criterion}
+                      </span>
+                    ))
+                  : 'No criteria mapped'}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="id-meta-heading">
+                Potentially affected users
+              </h3>
+
+              <div className="id-tags">
+                {affectedGroups.length > 0
+                  ? affectedGroups.map((group) => (
+                      <span key={group}>
+                        {userGroupNames[group] || group}
+                      </span>
+                    ))
+                  : 'No user group mapping available'}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Issue location */}
+        <section
+          className="id-card"
+          aria-labelledby="id-location-title"
+        >
+          <div className="id-row">
+            <h3 id="id-location-title">
+              Issue location
+            </h3>
+
+            <span className="id-muted">
+              {totalAffectedElements}{' '}
+              affected {totalAffectedElements === 1
+                ? 'element'
+                : 'elements'}
+            </span>
+          </div>
+
+          {/* Show only when multiple elements exist */}
+          {affectedElements.length > 1 && (
+            <div className="id-selection">
+              <label htmlFor="affected-element-select">
+                Select affected element
+              </label>
+
+              <select
+                id="affected-element-select"
+                value={activeElementIndex}
+                onChange={(event) => {
+                  setSelectedElementIndex(
+                    Number(event.target.value)
+                  );
+                  setCopiedItem('');
+                }}
+              >
+                {affectedElements.map((element, index) => (
+                  <option key={index} value={index}>
+                    Element {index + 1} of{' '}
+                    {affectedElements.length}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Exact affected page */}
+          <div className="id-page">
+            <h4>
+              {hasRecordedPageUrl
+                ? 'Affected page'
+                : 'Submitted page'}
+            </h4>
+
+            <strong>{affectedPageTitle}</strong>
+
+            <p className="id-url">
+              {affectedPageUrl || 'Page URL unavailable'}
+            </p>
+
+            {!hasRecordedPageUrl && (
+              <p>
+                Re-scan to record the actual affected page URL.
+              </p>
+            )}
+
+            <div className="id-actions">
+              {canOpenPage && (
+                <a
+                  className="id-button"
+                  href={affectedPageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open page ↗
+                </a>
+              )}
+
+              <button
+                className="id-button"
+                type="button"
+                disabled={!affectedPageUrl}
+                onClick={() =>
+                  copyToClipboard(affectedPageUrl, 'page-url')
+                }
+              >
+                {copiedItem === 'page-url'
+                  ? 'Copied!'
+                  : 'Copy URL'}
+              </button>
+            </div>
+          </div>
+          {/* Visual issue location */}
+            <div className="id-visual-location">
+              <h4>Visual issue location</h4>
+
+              {visualLocation?.section && (
+                <div className="id-visual-meta">
+                  <span>
+                    <strong>Section:</strong> {visualLocation.section}
+                  </span>
+
+                  {visualLocation.tagName && (
+                    <span>
+                      <strong>Element:</strong> {visualLocation.tagName}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {hasVisualScreenshot ? (
+                <figure className="id-visual-preview">
+                  <img
+                    src={visualScreenshot}
+                    alt={`Screenshot highlighting the affected ${
+                      visualLocation.tagName || 'element'
+                    } in the ${
+                      visualLocation.section || 'page'
+                    } section.`}
+                    loading="lazy"
+                  />
+
+                  <figcaption>
+                    The red outline indicates the affected element
+                    at the time of assessment.
+                  </figcaption>
+                </figure>
+              ) : (
+                <p className="id-visual-unavailable">
+                  Visual preview unavailable. Use the element
+                  selector below to locate the issue.
+                </p>
+              )}
+            </div>
+          {/* Element selector */}
+          <div className="id-code-box">
+            <div className="id-code-header">
+              <strong>Element selector</strong>
+
+              <button
+                className="id-button"
+                type="button"
+                disabled={!elementSelector}
+                onClick={() =>
+                  copyToClipboard(elementSelector, 'selector')
+                }
+              >
+                {copiedItem === 'selector'
+                  ? 'Copied!'
+                  : 'Copy selector'}
+              </button>
+            </div>
+
+            <pre
+              tabIndex={0}
+              aria-label="Element selector"
+            >
+              <code>
+                {elementSelector || 'Selector unavailable'}
+              </code>
+            </pre>
+          </div>
+
+          <p className="id-muted">
+            Open the page and search for the selector in
+            browser developer tools. Nested frame or shadow
+            DOM targets may require additional inspection.
+          </p>
+        </section>
+
+        {/* Recommended fix */}
+        <section
+          className="id-card"
+          aria-labelledby="id-fix-title"
+        >
+          <h3 id="id-fix-title">
+            Recommended fix
+          </h3>
+
+          <p>{selectedRemediation}</p>
+
+          {/* Suggested code */}
+          <div className="id-code-box id-suggested">
+            <div className="id-code-header">
+              <strong>Suggested code</strong>
+
+              <button
+                className="id-button"
+                type="button"
+                disabled={!availableCode}
+                onClick={() =>
+                  copyToClipboard(availableCode, 'fix')
+                }
+              >
+                {copiedItem === 'fix'
+                  ? 'Copied!'
+                  : 'Copy code'}
+              </button>
+            </div>
+
+            <pre
+              tabIndex={0}
+              aria-label="Suggested code"
+            >
+              <code>{suggestedCode}</code>
+            </pre>
+          </div>
+
+          {/* Collapsible original HTML */}
+          <details
+            key={`original-${activeElementIndex}`}
+            className="id-details"
+          >
+            <summary>View original HTML</summary>
+
+            <pre
+              tabIndex={0}
+              aria-label="Original HTML"
+            >
+              <code>{originalCode}</code>
+            </pre>
+          </details>
+
+          {/* Collapsible technical details */}
+          <details
+            key={`technical-${activeElementIndex}`}
+            className="id-details"
+          >
+            <summary>Technical details</summary>
 
             <p>
-              {issue.remediation ||
-                'Review the affected element and follow the related accessibility guidance.'}
+              <strong>Rule ID:</strong>{' '}
+              {issue.id || 'Unavailable'}
             </p>
 
-            <h4>Affected elements</h4>
-
-            <p className="issue-details-helper">
-              {totalAffectedElements} element(s) detected.
-            </p>
-
-            {/* First element is already shown above */}
-            {affectedElements.length > 0 && (
-              <p className="issue-details-helper">
-                Element 1 is shown in the Quick Fix Guide above.
+            {selectedElement?.failureSummary && (
+              <p className="id-failure">
+                {selectedElement.failureSummary}
               </p>
             )}
 
-            {/* Show additional elements only */}
-            {additionalElements.length > 0 && (
-              <div className="issue-details-additional-elements">
-                <h4>Additional affected elements</h4>
+            <p>
+              User group mappings indicate potential impact,
+              not a confirmed experience for every user.
+            </p>
 
-                <p className="issue-details-helper">
-                  Review and fix each additional element separately.
-                  The suggested fix above applies to the first element
-                  and may not be suitable for every element.
-                </p>
+            {issue.helpUrl &&
+              /^https?:\/\//i.test(issue.helpUrl) && (
+                <a
+                  href={issue.helpUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="id-guidance-link"
+                >
+                  View accessibility guidance ↗
+                </a>
+              )}
+          </details>
 
-                {additionalElements.map((element, index) => (
-                  <div
-                    className="issue-details-element"
-                    key={`${issue.id}-${index + 1}`}
-                  >
-                    <p className="issue-details-element-title">
-                      Element {index + 2}
-                    </p>
+          {/* Remediation note */}
+          <p className="id-note">
+            Review and adapt the suggested code before applying
+            it. Re-scan to verify the change.
+          </p>
 
-                    <p className="issue-details-helper">
-                      Selector: {formatSelector(element.target)}
-                    </p>
+          {/* Accessible clipboard feedback */}
+          <p role="status" className="id-sr-only">
+            {copiedItem && copiedItem !== 'error'
+              ? 'Copied to clipboard.'
+              : ''}
+          </p>
 
-                    <pre className="issue-details-html">
-                      <code>
-                        {element.html || 'HTML unavailable'}
-                      </code>
-                    </pre>
-
-                    {element.failureSummary && (
-                      <p className="issue-details-failure">
-                        {element.failureSummary}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {affectedElements.length === 0 && (
-              <p className="issue-details-helper">
-                No affected HTML elements were returned.
-              </p>
-            )}
-
-            {issue.helpUrl && (
-              <a
-                href={issue.helpUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="results-guidance-link"
-              >
-                View accessibility guidance →
-              </a>
-            )}
-          </section>
-           </main>
-  </DashboardLayout>
+          {copiedItem === 'error' && (
+            <p role="alert">
+              Copy failed. Please select and copy the text manually.
+            </p>
+          )}
+        </section>
+      </main>
+    </DashboardLayout>
   );
 }
 

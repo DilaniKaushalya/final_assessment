@@ -54,6 +54,121 @@ async function getCompleteElementHtml(page, target) {
     return null;
   }
 }
+// Capture the visual location of an affected element.
+async function captureElementLocation(page, target) {
+  let element;
+  let originalStyle;
+  let styleChanged = false;
+
+  try {
+    // Avoid highlighting incorrect nested frame targets.
+    if (
+      !Array.isArray(target) ||
+      target.length !== 1 ||
+      typeof target[0] !== "string"
+    ) {
+      return null;
+    }
+
+    element = page.locator(target[0]);
+
+    // Only capture uniquely identified visible elements.
+    if (
+      (await element.count()) !== 1 ||
+      !(await element.isVisible())
+    ) {
+      return null;
+    }
+
+    const location = await element.evaluate((node) => {
+      const tagName = node.tagName.toLowerCase();
+
+      let section = "Page content";
+
+      if (node.closest('header, [role="banner"], .elementor-location-header')) {
+        section = "Header";
+      } else if (node.closest('footer, [role="contentinfo"], .elementor-location-footer')) {
+        section = "Footer";
+      } else if (node.closest('nav, [role="navigation"]')) {
+        section = "Navigation";
+      } else if (node.closest('main, [role="main"]')) {
+        section = "Main content";
+      } else if (node.closest("form")) {
+        section = "Form";
+      }
+
+      return {
+        section,
+        tagName,
+      };
+    });
+
+    // Page-level issues do not have a useful visual target.
+    if (["html", "head", "body"].includes(location.tagName)) {
+      return {
+        ...location,
+        screenshot: null,
+      };
+    }
+
+    await element.scrollIntoViewIfNeeded({
+      timeout: 3000,
+    });
+
+    originalStyle = await element.getAttribute("style");
+
+    await element.evaluate((node) => {
+      node.style.setProperty(
+        "outline",
+        "4px solid #dc2626",
+        "important"
+      );
+
+      node.style.setProperty(
+        "outline-offset",
+        "2px",
+        "important"
+      );
+    });
+
+    styleChanged = true;
+
+    // Capture the visible viewport with the highlighted element.
+    const screenshot = await page.screenshot({
+      type: "jpeg",
+      quality: 60,
+      fullPage: false,
+      timeout: 5000,
+      scale: "css",
+    });
+
+    return {
+      ...location,
+      screenshot:
+        screenshot.length <= 200 * 1024
+          ? `data:image/jpeg;base64,${screenshot.toString("base64")}`
+          : null,
+    };
+
+  } catch (error) {
+    return null;
+
+  } finally {
+    if (element && styleChanged) {
+      try {
+        await element.evaluate((node, style) => {
+          if (style === null) {
+            node.removeAttribute("style");
+          } else {
+            node.setAttribute("style", style);
+          }
+        }, originalStyle);
+      } catch {
+        // Do not interrupt the accessibility scan.
+      }
+    }
+  }
+}
 
 async function scanWebsite(url) {
   let browser;
@@ -67,15 +182,22 @@ async function scanWebsite(url) {
     const page = await context.newPage();
 
     await page.goto(url, {
-      waitUntil: "networkidle",
-      timeout: 30000,
-    });
+  waitUntil: "networkidle",
+  timeout: 30000,
+});
 
-    const results = await new AxeBuilder({ page })
-      .withRules(ACCESSIBILITY_RULES)
-      .analyze();
+// Run the accessibility assessment.
+const results = await new AxeBuilder({ page })
+  .withRules(ACCESSIBILITY_RULES)
+  .analyze();
 
-    const violations = [];
+// Identify the actual page assessed by the scanner.
+const pageUrl = page.url();
+const pageTitle = await page.title();
+
+const violations = [];
+const MAX_SCREENSHOTS_PER_PAGE = 10;
+let screenshotCount = 0;
 
     for (const violation of results.violations) {
       const metadata = ISSUE_METADATA[violation.id];
@@ -88,24 +210,52 @@ async function scanWebsite(url) {
           page,
           node.target
         );
+        let visualLocation = null;
 
-        elements.push({
+        if (screenshotCount < MAX_SCREENSHOTS_PER_PAGE) {
+          screenshotCount++;
+
+          visualLocation = await captureElementLocation(
+            page,
+            node.target
+          );
+        }
+        const element = {
+          pageUrl,
+          pageTitle,
           html: completeHtml || node.html,
           target: node.target,
           failureSummary: node.failureSummary,
-        });
+          visualLocation,
+        };
+
+// Generate remediation for each affected element.
+const elementRemediation = getRemediation(
+  violation.id,
+  element
+);
+
+elements.push({
+  ...element,
+  remediation: elementRemediation.recommendation,
+  codeExample: elementRemediation.codeExample,
+});
       }
 
-      // Use the captured HTML for remediation guidance.
-      const firstElement = elements[0];
+     // Keep issue-level guidance for existing reports.
+const firstElement = elements[0];
 
-      const remediation = getRemediation(
-        violation.id,
-        firstElement
-      );
+const remediation = firstElement
+  ? {
+      recommendation: firstElement.remediation,
+      codeExample: firstElement.codeExample,
+    }
+  : getRemediation(violation.id);
 
       violations.push({
         id: violation.id,
+        pageUrl,
+        pageTitle,
         impact: violation.impact,
         description: violation.description,
         help: violation.help,
@@ -125,11 +275,15 @@ async function scanWebsite(url) {
     }
 
     return {
-      url,
-      pageTitle: await page.title(),
-      totalViolations: violations.length,
-      violations,
-    };
+  url,
+  pageUrl,
+  pageTitle,
+  scanType: "single",
+  totalPagesScanned: 1,
+  totalAffectedPages: violations.length > 0 ? 1 : 0,
+  totalViolations: violations.length,
+  violations,
+};
   } catch (error) {
     throw new Error(`Website scan failed: ${error.message}`);
   } finally {
