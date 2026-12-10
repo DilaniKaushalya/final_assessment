@@ -2,6 +2,7 @@
 const { chromium } = require("playwright");
 const AxeBuilder = require("@axe-core/playwright").default;
 
+const { validateWebsiteUrl } = require("./utils/urlValidator");
 const { getRemediation } = require("./remediationGuide");
 const { ISSUE_METADATA } = require("./issueMetadata");
 
@@ -19,8 +20,6 @@ const ACCESSIBILITY_RULES = [
   "empty-heading",
 ];
 
-// Get the complete HTML of a detected element.
-// For image links, this includes the image and its alt attribute.
 // Get the relevant HTML of a detected element.
 async function getCompleteElementHtml(page, target) {
   try {
@@ -45,15 +44,13 @@ async function getCompleteElementHtml(page, target) {
           .replace(new RegExp(`</${tagName}>$`, "i"), "");
       }
 
-      
       return node.outerHTML;
     });
-
-  } catch (error) {
-    
+  } catch {
     return null;
   }
 }
+
 // Capture the visual location of an affected element.
 async function captureElementLocation(page, target) {
   let element;
@@ -85,13 +82,25 @@ async function captureElementLocation(page, target) {
 
       let section = "Page content";
 
-      if (node.closest('header, [role="banner"], .elementor-location-header')) {
+      if (
+        node.closest(
+          'header, [role="banner"], .elementor-location-header'
+        )
+      ) {
         section = "Header";
-      } else if (node.closest('footer, [role="contentinfo"], .elementor-location-footer')) {
+      } else if (
+        node.closest(
+          'footer, [role="contentinfo"], .elementor-location-footer'
+        )
+      ) {
         section = "Footer";
-      } else if (node.closest('nav, [role="navigation"]')) {
+      } else if (
+        node.closest('nav, [role="navigation"]')
+      ) {
         section = "Navigation";
-      } else if (node.closest('main, [role="main"]')) {
+      } else if (
+        node.closest('main, [role="main"]')
+      ) {
         section = "Main content";
       } else if (node.closest("form")) {
         section = "Form";
@@ -149,11 +158,10 @@ async function captureElementLocation(page, target) {
           ? `data:image/jpeg;base64,${screenshot.toString("base64")}`
           : null,
     };
-
-  } catch (error) {
+  } catch {
     return null;
-
   } finally {
+    // Restore the original element styling.
     if (element && styleChanged) {
       try {
         await element.evaluate((node, style) => {
@@ -170,34 +178,63 @@ async function captureElementLocation(page, target) {
   }
 }
 
+// Perform a website accessibility assessment.
 async function scanWebsite(url) {
   let browser;
 
   try {
+    // Validate the submitted URL before launching the browser.
+    const validatedUrl = await validateWebsiteUrl(url);
+
     browser = await chromium.launch({
       headless: true,
     });
 
-    const context = await browser.newContext();
+    const context = await browser.newContext({
+      serviceWorkers: "block",
+      acceptDownloads: false,
+    });
+
+    // Validate intercepted outgoing browser requests.
+    await context.route("**/*", async (route) => {
+      const requestUrl = route.request().url();
+
+      try {
+        await validateWebsiteUrl(requestUrl);
+      } catch {
+        await route.abort("blockedbyclient");
+        return;
+      }
+
+      await route.continue();
+    });
+
     const page = await context.newPage();
 
-    await page.goto(url, {
-  waitUntil: "networkidle",
-  timeout: 30000,
-});
+    // Limit waiting time for individual page operations.
+    page.setDefaultTimeout(5000);
 
-// Run the accessibility assessment.
-const results = await new AxeBuilder({ page })
-  .withRules(ACCESSIBILITY_RULES)
-  .analyze();
+    // Open the validated website.
+    await page.goto(validatedUrl.href, {
+      waitUntil: "networkidle",
+      timeout: 30000,
+    });
 
-// Identify the actual page assessed by the scanner.
-const pageUrl = page.url();
-const pageTitle = await page.title();
+    // Revalidate the final page URL after navigation.
+    await validateWebsiteUrl(page.url());
 
-const violations = [];
-const MAX_SCREENSHOTS_PER_PAGE = 10;
-let screenshotCount = 0;
+    // Run the accessibility assessment.
+    const results = await new AxeBuilder({ page })
+      .withRules(ACCESSIBILITY_RULES)
+      .analyze();
+
+    // Identify the actual page assessed by the scanner.
+    const pageUrl = page.url();
+    const pageTitle = await page.title();
+
+    const violations = [];
+    const MAX_SCREENSHOTS_PER_PAGE = 10;
+    let screenshotCount = 0;
 
     for (const violation of results.violations) {
       const metadata = ISSUE_METADATA[violation.id];
@@ -210,8 +247,10 @@ let screenshotCount = 0;
           page,
           node.target
         );
+
         let visualLocation = null;
 
+        // Limit screenshot capture attempts per page.
         if (screenshotCount < MAX_SCREENSHOTS_PER_PAGE) {
           screenshotCount++;
 
@@ -220,6 +259,7 @@ let screenshotCount = 0;
             node.target
           );
         }
+
         const element = {
           pageUrl,
           pageTitle,
@@ -229,28 +269,28 @@ let screenshotCount = 0;
           visualLocation,
         };
 
-// Generate remediation for each affected element.
-const elementRemediation = getRemediation(
-  violation.id,
-  element
-);
+        // Generate remediation for each affected element.
+        const elementRemediation = getRemediation(
+          violation.id,
+          element
+        );
 
-elements.push({
-  ...element,
-  remediation: elementRemediation.recommendation,
-  codeExample: elementRemediation.codeExample,
-});
+        elements.push({
+          ...element,
+          remediation: elementRemediation.recommendation,
+          codeExample: elementRemediation.codeExample,
+        });
       }
 
-     // Keep issue-level guidance for existing reports.
-const firstElement = elements[0];
+      // Keep issue-level guidance for existing reports.
+      const firstElement = elements[0];
 
-const remediation = firstElement
-  ? {
-      recommendation: firstElement.remediation,
-      codeExample: firstElement.codeExample,
-    }
-  : getRemediation(violation.id);
+      const remediation = firstElement
+        ? {
+            recommendation: firstElement.remediation,
+            codeExample: firstElement.codeExample,
+          }
+        : getRemediation(violation.id);
 
       violations.push({
         id: violation.id,
@@ -275,15 +315,15 @@ const remediation = firstElement
     }
 
     return {
-  url,
-  pageUrl,
-  pageTitle,
-  scanType: "single",
-  totalPagesScanned: 1,
-  totalAffectedPages: violations.length > 0 ? 1 : 0,
-  totalViolations: violations.length,
-  violations,
-};
+      url,
+      pageUrl,
+      pageTitle,
+      scanType: "single",
+      totalPagesScanned: 1,
+      totalAffectedPages: violations.length > 0 ? 1 : 0,
+      totalViolations: violations.length,
+      violations,
+    };
   } catch (error) {
     throw new Error(`Website scan failed: ${error.message}`);
   } finally {

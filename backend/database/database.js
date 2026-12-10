@@ -1,8 +1,16 @@
 
 const Database = require('better-sqlite3');
 const path = require('node:path');
+const fs = require('node:fs');
 
-const databasePath = path.join(__dirname, 'accesspilot.db');
+const databasePath = process.env.DATABASE_PATH
+  ? path.resolve(process.env.DATABASE_PATH)
+  : path.join(__dirname, 'accesspilot.db');
+
+// Ensure the database directory exists
+fs.mkdirSync(path.dirname(databasePath), {
+  recursive: true
+});
 
 const db = new Database(databasePath);
 
