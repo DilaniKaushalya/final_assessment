@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-// Readable names for affected user groups.
+
 const userGroupNames = {
   B: 'Blind / screen reader',
   LV: 'Low vision / colour vision',
@@ -56,7 +56,7 @@ export function generateReport(results) {
     ).length,
   };
 
-  // Add a new page when more space is required.
+
   function ensureSpace(height) {
     if (y + height > pageHeight - 20) {
       doc.addPage();
@@ -64,7 +64,7 @@ export function generateReport(results) {
     }
   }
 
-  // Add a section heading.
+
   function addHeading(text) {
     ensureSpace(22);
 
@@ -460,7 +460,6 @@ function addCode(label, code) {
     );
   }
 
-  // Final section: Assessment limitations.
   // Final section: Assessment limitations.
 addHeading(
   results.comparison?.summary

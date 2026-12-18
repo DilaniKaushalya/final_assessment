@@ -230,34 +230,6 @@ function Login({ onSignup, onLogin, onForgotPassword }) {
             )}
           </form>
 
-          <div className="login-divider">
-            <span>Or continue with</span>
-          </div>
-
-          <div className="social-buttons">
-            <button
-              type="button"
-              onClick={() =>
-                showMessage(
-                  'Google sign-in is not connected yet.'
-                )
-              }
-            >
-              <span className="google-icon">G</span>
-              Google
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                showMessage(
-                  'GitHub sign-in is not connected yet.'
-                )
-              }
-            >
-              <span>GitHub</span>
-            </button>
-          </div>
 
           <p className="signup-text">
             Don't have an account?{' '}
