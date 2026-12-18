@@ -563,49 +563,7 @@ case "document-title": {
       () => fixedFrameHtml
     ),
   };
-}
-
-    
-case "heading-order": {
-  
-  const headingMatch = html.match(
-    /<h([1-6])\b[^>]*>/i
-  );
-
-  if (!headingMatch) {
-    return {
-      recommendation:
-        "Review the page heading structure and arrange headings in a logical hierarchy without skipping levels.",
-      codeExample:
-        '<h1>Main heading</h1>\n<h2>Section heading</h2>\n<h3>Subsection heading</h3>',
-    };
-  }
-
-  const headingLevel = Number(headingMatch[1]);
-
-  // Suggest a possible heading level for review.
-  const suggestedLevel = Math.max(1, headingLevel - 1);
-
-  
-  const fixedHtml = html
-    .replace(
-      /<h[1-6]\b/i,
-      `<h${suggestedLevel}`
-    )
-    .replace(
-      /<\/h[1-6]\s*>/i,
-      `</h${suggestedLevel}>`
-    );
-
-  return {
-    recommendation:
-      `The detected H${headingLevel} heading may interrupt the logical heading hierarchy. Review the preceding headings before changing its level. H${suggestedLevel} is an illustrative suggestion, not a verified correction. Keep the heading structure consistent with the page content.`,
-    codeExample: fixedHtml,
-  };
-}
-
-
-   
+} 
 case "empty-heading": {
   const headingMatch = html.match(
     /<h([1-6])\b[^>]*>/i

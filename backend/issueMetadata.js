@@ -71,13 +71,6 @@ const ISSUE_METADATA = {
       "Frames without descriptive titles can be difficult to identify and navigate."
   },
 
-  "heading-order": {
-  priority: "Low",
-  userGroups: ["B", "C"],
-  wcag: [],
-  explanation:
-    "Incorrect heading order can make page structure more difficult to understand."
-},
 
   "empty-heading": {
     priority: "Low",

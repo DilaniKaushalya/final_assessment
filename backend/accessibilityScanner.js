@@ -16,7 +16,6 @@ const ACCESSIBILITY_RULES = [
   "html-has-lang",
   "document-title",
   "frame-title",
-  "heading-order",
   "empty-heading",
 ];
 
@@ -69,7 +68,7 @@ async function captureElementLocation(page, target) {
 
     element = page.locator(target[0]);
 
-    // Only capture uniquely identified visible elements.
+    //  capture uniquely identified visible elements.
     if (
       (await element.count()) !== 1 ||
       !(await element.isVisible())

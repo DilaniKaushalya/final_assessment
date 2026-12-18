@@ -16,7 +16,6 @@ const RULE_SETTINGS = {
   "html-has-lang": { level: 1, barrier: 0.4 },
   "document-title": { level: 1, barrier: 0.4 },
   "frame-title": { level: 1, barrier: 1 },
-  "heading-order": { level: 0.3, barrier: 0.4 },
   "empty-heading": { level: 0.3, barrier: 0.4 },
 };
 
